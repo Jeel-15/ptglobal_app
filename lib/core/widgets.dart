@@ -597,3 +597,37 @@ class Stagger extends StatelessWidget {
 Paint glowPaint(Color c, double radius) => Paint()
   ..color = c
   ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, radius);
+
+/// The bar at the foot of a screen when the main action is not for this person
+/// (e.g. contests are for students): a calm note instead of a dead button.
+class BottomNote extends StatelessWidget {
+  const BottomNote(this.message, {super.key});
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: EdgeInsets.fromLTRB(
+      22,
+      14,
+      22,
+      14 + MediaQuery.paddingOf(context).bottom,
+    ),
+    decoration: const BoxDecoration(
+      color: Colors.white,
+      border: Border(top: BorderSide(color: Ptg.line, width: 1.5)),
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.info_outline_rounded, color: Ptg.tealDark),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            message,
+            style: PtgText.body(14, weight: 800, color: Ptg.navy),
+          ),
+        ),
+      ],
+    ),
+  );
+}

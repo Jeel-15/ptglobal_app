@@ -12,7 +12,20 @@ import 'profile_widgets.dart';
 class HelpSection extends StatelessWidget {
   const HelpSection({super.key});
 
-  Future<void> _open(String path) => launchUrl(
+  static const links = [
+    (Icons.privacy_tip_rounded, 'Privacy policy', '/privacy'),
+    (Icons.gavel_rounded, 'Terms & conditions', '/terms'),
+    (
+      Icons.currency_rupee_rounded,
+      'Cancellation & refund',
+      '/cancellation-refund',
+    ),
+    (Icons.info_rounded, 'About PTGLOBALEDU', '/about'),
+    (Icons.public_rounded, 'Country profiles', '/country'),
+    (Icons.brush_rounded, 'Kalakriti', '/kalakriti'),
+  ];
+
+  static Future<void> open(String path) => launchUrl(
     Uri.parse(Env.webUrl(path)),
     mode: LaunchMode.externalApplication,
   );
@@ -20,25 +33,14 @@ class HelpSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ProfileGroup(
     children: [
-      for (final (icon, label, path) in const [
-        (Icons.privacy_tip_rounded, 'Privacy policy', '/privacy'),
-        (Icons.gavel_rounded, 'Terms & conditions', '/terms'),
-        (
-          Icons.currency_rupee_rounded,
-          'Cancellation & refund',
-          '/cancellation-refund',
-        ),
-        (Icons.info_rounded, 'About PTGLOBALEDU', '/about'),
-        (Icons.public_rounded, 'Country profiles', '/country'),
-        (Icons.brush_rounded, 'Kalakriti', '/kalakriti'),
-      ])
+      for (final (icon, label, path) in links)
         ProfileRow(
           icon: icon,
           title: label,
           tint: Ptg.tintNavy,
           color: Ptg.navy,
           trailing: Icons.open_in_new_rounded,
-          onTap: () => _open(path),
+          onTap: () => open(path),
         ),
     ],
   );

@@ -11,6 +11,7 @@ class AuthUser {
     this.role,
     this.roleKey,
     this.isStudent = false,
+    this.isParent = false,
     this.needsOnboarding = false,
     this.isEducator = false,
     this.isJury = false,
@@ -27,6 +28,7 @@ class AuthUser {
   final String? role;
   final String? roleKey;
   final bool isStudent;
+  final bool isParent;
 
   /// Campus details incomplete (the website blocks until they are filled).
   final bool needsOnboarding;
@@ -46,7 +48,7 @@ class AuthUser {
   bool can(String permission) => permissions.contains(permission);
 
   /// Not a student: works for a school or college, or is a juror.
-  bool get isStaff => !isStudent;
+  bool get isStaff => !isStudent && !isParent;
 
   String get firstName => name.trim().split(RegExp(r'\s+')).first;
 
@@ -66,6 +68,7 @@ class AuthUser {
     role: asStr(j['role']),
     roleKey: asStr(j['role_key']),
     isStudent: asBool(j['is_student']),
+    isParent: asBool(j['is_parent']),
     needsOnboarding: asBool(j['needs_onboarding']),
     isEducator: asBool(j['is_educator']),
     isJury: asBool(j['is_jury']),
@@ -96,6 +99,7 @@ class AuthUser {
     'role': role,
     'role_key': roleKey,
     'is_student': isStudent,
+    'is_parent': isParent,
     'needs_onboarding': needsOnboarding,
     'is_educator': isEducator,
     'is_jury': isJury,

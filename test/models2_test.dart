@@ -4,6 +4,7 @@ import 'package:ptglobal_app/features/assessments/assessment_models.dart';
 import 'package:ptglobal_app/features/cart/cart_models.dart';
 import 'package:ptglobal_app/features/certificates/certificate_data.dart';
 import 'package:ptglobal_app/features/profile/passport_data.dart';
+import 'package:ptglobal_app/features/staff/staff_data.dart';
 
 void main() {
   test('cart: lines, totals, gateways and a blocked line', () {
@@ -149,5 +150,25 @@ void main() {
     expect(p.streak, 3);
     expect(p.ranks.single.label, 'rank 2 of 9');
     expect(Passport.fromJson({}).badges, isEmpty);
+  });
+
+  test('staff: bare class numbers read as "Class 6"', () {
+    final p = StaffProfile.fromJson({
+      'user': {'id': 1, 'name': 'T'},
+      'teaching_scope': {
+        'grade_labels': ['6', 'Class 7'],
+      },
+      'campuses': [
+        {
+          'type': 'school',
+          'name': 'S',
+          'department': 'Maths',
+          'role': 'Teacher',
+        },
+      ],
+    });
+    expect(p.scopeLabels, ['Class 6', 'Class 7']);
+    expect(p.campusLine, 'S');
+    expect(p.campuses.single.line, 'Maths · Teacher');
   });
 }

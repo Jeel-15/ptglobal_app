@@ -9,6 +9,7 @@ import 'core/providers.dart';
 import 'dev/dev_config.dart';
 import 'core/theme.dart';
 import 'features/splash/splash_screen.dart';
+import 'features/staff/ui/admin_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,15 +30,20 @@ Future<void> main() async {
   );
 }
 
-class PtgApp extends StatelessWidget {
+class PtgApp extends ConsumerWidget {
   const PtgApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Staff work in an admin panel; students and visitors get the student app.
+    // Set here so pushed screens, dialogs and sheets follow too.
+    final staff = ref.watch(
+      sessionProvider.select((s) => s.signedIn && (s.user?.isStaff ?? false)),
+    );
     return MaterialApp(
       title: 'PTGLOBALEDU',
       debugShowCheckedModeBanner: false,
-      theme: buildPtgTheme(),
+      theme: staff ? buildAdminTheme() : buildPtgTheme(),
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.dark.copyWith(
           statusBarColor: Colors.transparent,

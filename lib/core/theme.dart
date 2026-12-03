@@ -42,6 +42,21 @@ class Ptg {
   static const emphasis = Duration(milliseconds: 420);
 }
 
+/// Marks a theme as the plain one (the staff app): shared pieces then drop the
+/// mascot and the playful buttons.
+class PlainUi extends ThemeExtension<PlainUi> {
+  const PlainUi();
+
+  static bool of(BuildContext context) =>
+      Theme.of(context).extension<PlainUi>() != null;
+
+  @override
+  PlainUi copyWith() => this;
+
+  @override
+  PlainUi lerp(ThemeExtension<PlainUi>? other, double t) => this;
+}
+
 /// Typography. Fredoka for display, Nunito for body. Both are variable fonts
 /// so weights are set through the `wght` axis.
 class PtgText {

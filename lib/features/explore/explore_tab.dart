@@ -106,6 +106,8 @@ class ExploreTab extends ConsumerWidget {
       for (final c in contests)
         if (!identical(c, hero)) c,
     ].take(3).toList();
+    // Staff read about contests and events; only students take part and buy.
+    final student = ref.watch(isStudentProvider);
     final cart = ref.watch(cartInfoProvider).value?.count ?? 0;
     final scale = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(
       1.0,
@@ -113,7 +115,9 @@ class ExploreTab extends ConsumerWidget {
     );
 
     final events = (ref.watch(_eventsProvider).value ?? const []).take(6);
-    final assessments = ref.watch(_assessmentsProvider).value ?? const [];
+    final assessments = student
+        ? (ref.watch(_assessmentsProvider).value ?? const [])
+        : const <AssessmentItem>[];
     final art = (ref.watch(_artProvider).value ?? const []).take(8).toList();
     final books = (ref.watch(_booksProvider).value ?? const [])
         .take(8)
@@ -170,28 +174,30 @@ class ExploreTab extends ConsumerWidget {
                       style: PtgText.display(32, weight: 700),
                     ),
                   ),
-                  Badge(
-                    isLabelVisible: cart > 0,
-                    label: Text('$cart'),
-                    backgroundColor: Ptg.orange,
-                    textColor: Ptg.navy,
-                    child: IconButton(
-                      tooltip: 'Cart',
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        side: const BorderSide(color: Ptg.line, width: 1.5),
-                        fixedSize: const Size(48, 48),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                  if (student)
+                    Badge(
+                      isLabelVisible: cart > 0,
+                      label: Text('$cart'),
+                      backgroundColor: Ptg.orange,
+                      textColor: Ptg.navy,
+                      child: IconButton(
+                        tooltip: 'Cart',
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          side: const BorderSide(color: Ptg.line, width: 1.5),
+                          fixedSize: const Size(48, 48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
                         ),
+                        icon: const Icon(
+                          Icons.shopping_cart_outlined,
+                          color: Ptg.navy,
+                        ),
+                        onPressed: () =>
+                            _push(context, ref, const CartScreen()),
                       ),
-                      icon: const Icon(
-                        Icons.shopping_cart_outlined,
-                        color: Ptg.navy,
-                      ),
-                      onPressed: () => _push(context, ref, const CartScreen()),
                     ),
-                  ),
                 ],
               ),
             ),

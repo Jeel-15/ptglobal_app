@@ -115,6 +115,11 @@ class _CtaState extends ConsumerState<_Cta> {
 
   @override
   Widget build(BuildContext context) {
+    if (!ref.watch(isStudentProvider)) {
+      return const BottomNote(
+        'Contests are for students. You can read everything about it here.',
+      );
+    }
     final d = widget.detail;
     final registered = d.summary.registered;
     final unpaid =

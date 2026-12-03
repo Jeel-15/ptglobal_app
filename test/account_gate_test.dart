@@ -115,7 +115,12 @@ void main() {
           .signIn(
             AuthResult(
               't',
-              AuthUser(id: 1, name: 'Asha', needsOnboarding: incomplete),
+              AuthUser(
+                id: 1,
+                name: 'Asha',
+                isStudent: true,
+                needsOnboarding: incomplete,
+              ),
             ),
           );
     }

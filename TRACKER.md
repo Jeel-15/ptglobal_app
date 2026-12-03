@@ -112,6 +112,26 @@ Source: web `my/profile/{dashboard|profile|contests|certificates}` + public cont
 
 ## 5. Log (newest first)
 
+### 2026-12-03 - Admin app colours v3 (professional)
+- User feedback on v2: gradients and many colours looked like a circus. Same layout, now solid navy + white + grey; colour only where it means something (status, trend, import result, reject / delete).
+- Removed the per-subject colour system from the staff code. Student app unchanged. No web changes.
+- Checked: analyze clean, 190 tests pass, rendered screenshots reviewed, release build installed on the phone (local server).
+
+### 2026-12-03 - Admin app redesign v2 (colourful)
+- User feedback: the flat admin design was too bland. Redone as a "premium campus console": gradient headers, shadow cards, a colour per subject, colourful avatars and icons, small reveal / count-up motion.
+- Dashboard now has quick actions, student status bar, "Waiting for approval", and colourful "Today" tiles. Student app design unchanged. No web changes.
+- Checked: analyze clean, 190 tests pass, screens checked from rendered screenshots, release build installed on the phone (local server).
+- Left: "Account & security" and "Contact support" still use the student style.
+
+### 2026-12-03 - Admin app design + Students module complete
+- Staff/admin logins have their own plain "admin panel" theme and components (`lib/features/staff/ui/`); the student app is unchanged. Rules and research: `docs/mobile-app/23-ADMIN-DESIGN-SYSTEM.md`.
+- Redone: Dashboard, Manage, Profile, Edit profile, Students list / detail; flat bottom bar.
+- Students module finished: add, edit, delete (only if the server allows), CSV import, bulk Verify OTP in a "Select" mode with confirm.
+- Fixed while building: boards / countries / states lists are not searched by the server, so the form filters them itself.
+- Web: API only (`Api/V1/Console/StudentFormController`, routes, `StudentFormTest`).
+- Checked: app analyze clean, 190 tests pass; local server add -> prefill -> edit OK, staff delete 403 as on web; release build installed on the phone.
+- Left: "Account & security" and "Contact support" pages still use the student style.
+
 ### 2026-11-24 — API check: web commit e1e3c259 ("newapi", Events B1)
 - New and verified live: `GET /events` (public, `q`, `when=upcoming|past`, pagination meta, drafts hidden, `online_url` always null in lists), `GET /events/{uuid}` (overview_html, highlights, attend_for, fee, `registration`, `can_register` + `block_reason`; `online_url` only when the registration is confirmed/paid), `POST /events/{uuid}/register` (free -> confirmed, idempotent, capacity enforced "fully booked", past event "closed", paid -> `pending_payment`), `POST /events/{uuid}/pay` (validation OK; Razorpay order fails locally with "Authentication failed" because the local Razorpay secret is invalid, same as contests), `GET /events/{uuid}/certificate` (404 `certificate_unavailable` before issue, 401 without token), `GET /me/events` (not paginated, 401 without token). Contest endpoints + `POST /payments/razorpay/verify` still behave as before. `features.events` is now true in `/app/config`.
 - Notes: fully-booked/closed errors have no machine `code` (only `errors.event`); `/me/events` has no pagination meta; `fee.gateways` is a list of `{code,label}`.
@@ -367,3 +387,39 @@ Profile tab: centred header with full campus name + Edit; tappable numbers; "Fin
 - Typed models for passport, assessments (incl. health report), cart, certificates; Explore rails typed; `Pressable` is one labelled button for screen readers.
 - Web (approved additive change, no migration): `UserResource` returns `is_educator`, `is_jury`, `permissions`, `campus` for non-students; test added to `tests/Feature/Api/V1/AuthTest.php`. For the push list: `app/Http/Resources/Api/V1/UserResource.php` + that test. Web `tests/Feature/Api` 104 pass.
 - App: `AuthUser.can()/isStaff/isEducator/isJury/schoolIds/collegeIds`. 169 tests pass, analyze clean. Folder rule written in doc 20. Next: phase 1 (needs the owner's answers on Parent / first role / Super Admin).
+
+### 2026-12-02 — Phase 1: role-aware app + Educator (Teacher / Professor / Principal / HOD / Staff)
+- `AppGate` picks the app from the signed-in person: student -> student app (unchanged), parent -> "coming soon" notice (web has no parent portal), everyone else -> `StaffShell` (Home, Explore, Stories for educators only, Profile). Teacher login no longer lands in the student screens.
+- New `features/staff/`: Home (role + school/college, shortcuts, staff certificates), Profile (photo, details, "I teach" classes, edit name/phone, password/delete via the shared Account screen, contact, help, sign out), Stories tab -> `WriteStoryScreen` (title, category, short line, story min 50 chars, cover photo; goes for review as on the website).
+- Staff see Explore without cart/assessments; contest and event pages end in a note ("for students") instead of Register/Add to cart (web does the same). `isStudentProvider`, `BottomNote`; cart info is empty for staff.
+- Shared bits: `FloatingNav` (both shells), `ProfileHeader` + `confirmSignOut` (moved out of the student profile), `ApiClient.upload` takes extra fields and an optional file.
+- Web (additive, no migration): `GET/PUT /staff/profile` (`StaffController`, `StaffProfileService`, also used by the admin My Profile page), `POST /blog/submit` (educators only, `BlogSubmissionService` shared with the website form). Tests: `tests/Feature/Api/V1/StaffTest.php` (7); full web suite 175 pass.
+- App: 178 tests (new `staff_test` 9), analyze clean.
+- Local test accounts (password `Test@12345`): `e2e.teacher1@example.test` (Teacher, school 1), `e2e.principal1@example.test` (Principal, school 1), `e2e.professor1@example.test` (Professor, college 172). Local art gallery now has 14 pictures.
+- Not in this phase (web has no such page): "my submitted stories" list, staff editing their teaching classes (needs the master lists; website My Profile has it), changing email (re-verify on the website).
+- Web push list (new, owner pushes): `app/Http/Controllers/Api/V1/{StaffController,BlogController}.php`, `app/Services/{StaffProfileService,BlogSubmissionService}.php`, `app/Http/Controllers/Admin/MyProfileController.php`, `app/Http/Controllers/Website/ContentPageController.php`, `routes/api.php`, `tests/Feature/Api/V1/StaffTest.php`. Do not include any `storage/app/public/certificates/*` folders.
+
+### 2026-12-02 — Staff test accounts filled with data; one more web gap fixed
+- Found: the API's `/dashboard` never returned staff certificates (the website's profile does merge them). Fixed in `ProfileService::dashboard` (same query as the website); test added to `StaffTest` (8 tests).
+- Local data for the staff logins (password `Test@12345`): Teacher (school: Shree Swaminarayan public school, classes 6-8, English, Mathematics) has a photo and 1 staff certificate; Principal (same school) has a photo and 1 certificate; Professor (now college 174, approved, semesters 5-6) has a photo and 1 certificate. Three live Educator Speaks stories by them (with cover pictures) and one waiting for review (visible in admin). App shows classes as "Class 6".
+
+### 2026-12-02 — Staff parity with the web (owner compared web and app side by side)
+- Finding: on the web a staff login opens the **admin console**, whose menu depends only on permissions (`@can(...)`); the app only had the website portal part. Written down in `docs/mobile-app/21-STAFF-WEB-PARITY.md` (menu -> permission -> app status).
+- Done now: staff Home shows the web dashboard for roles with `dashboard.view` (`GET /staff/dashboard` -> same `DashboardService`; cards + today lists), nothing for roles without it. Web test added (`StaffTest`, 9). App test (staff_test, 10).
+- Next (Phase 2): Students, Staff, Campus profile, Contests view, Blog moderation, each shown only when the permission is there.
+- Local data: role permissions set like the seeder (Teacher, Staff, Principal), Professor role is now a college role under College Admin.
+
+### 2026-12-02 — Staff app = web Admin (Office) only; plan written
+- Owner's goal clarified: the app must mirror the website's **/admin** per role (not /my/profile). Removed from the staff app: Explore, Stories (Educator Speaks), website certificates. Staff app now = Dashboard + Profile; modules come one by one.
+- Study: 542 admin routes, 275 permissions, role + per-user allow/deny overrides (`/me` permissions now include overrides, test added). All routes classified in `docs/mobile-app/22-ADMIN-ROUTE-MAP.csv`; `tool/admin_route_check.py` flags new web routes.
+- Plan: `docs/mobile-app/22-ADMIN-APP-PLAN.md` (foundation, then Students, Staff, Campus roles, Campus profile, Schools/Colleges, Contests, Jury, Questions, Blog, Events/Books/Assessments, Content, Masters, Roles/Settings, Super Admin last). Owner: Super Admin/Developer app login last; masters/roles/settings "like the web", at the end.
+- App tests 176 pass, web Api suite green for Staff/Auth tests. Not installed on the phone yet.
+
+### 2026-12-02 — Foundation + Students module, slice 1 (web: APIs only)
+- Owner's rule: in the web project change **only APIs**. I had edited three web pages' code (admin StudentController, admin MyProfileController, website ContentPageController) and `bootstrap/app.php`; all four were reverted with `git checkout`. The API services now live under `app/Services/Api/` (`StudentAdminService`, `StaffProfileService`, `BlogSubmissionService`) and duplicate a little web logic on purpose; parity is protected by a test that compares the app's counts with the website's own `/admin/students/counts`.
+- Web (API only): `Api/V1/Console/{ConsoleController,StudentController}` + routes `/api/v1/console/students` (list with tabs/filters/search/counts, profile, approve, reject, set password, bulk OTP verify). Policy + scope as the website (`StudentPolicy`); 403 in the API envelope. `/me` permissions now = exactly what the website's gate says yes to. Tests: `StudentConsoleTest` (10), `StaffTest` (11).
+- **Web finding (for the web dev, not changed):** a per-user DENY override has no effect on a permission the role grants (`Gate::after` result is ignored by Laravel's `??=`); ALLOW overrides do work. The app follows the gate.
+- Leftover scratch file to delete by hand: `tests/Feature/Api/V1/Console/TmpOverrideProbeTest.php` (skipped test; my delete was blocked).
+- App: staff shell = Dashboard, **Manage** (module tiles by permission, `console_modules.dart` registry), Profile. Students module: list (tabs with counts, track/OTP filters, search, infinite scroll, multi-select OTP verify), profile page with the web's sections, Approve/Reject (reason), Set password, Verify OTP, each only if the server says `can`. Bug caught by test and fixed (text box used after dialog closed). 184 app tests, analyze clean.
+- Route map: Students 9 routes done, 4 todo (store, update, destroy, import). Local data: Principal now has student.add/edit; 7 new students (pending/approved/rejected) for the Principal's school and college 174.
+- Next: Students add/edit/import, then Staff.

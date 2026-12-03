@@ -24,7 +24,8 @@ class CartInfo {
 
 /// Refresh it (`ref.invalidate`) after any change to the cart.
 final cartInfoProvider = FutureProvider.autoDispose<CartInfo>(
-  (ref) async =>
-      CartInfo.fromJson((await ref.watch(apiProvider).get('/cart')).data),
+  (ref) async => ref.watch(isStudentProvider)
+      ? CartInfo.fromJson((await ref.watch(apiProvider).get('/cart')).data)
+      : const CartInfo.empty(),
   retry: (_, _) => null,
 );

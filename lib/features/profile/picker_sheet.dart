@@ -74,7 +74,9 @@ class _PickerSheetState extends State<PickerSheet> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   widget.title,
-                  style: PtgText.display(21, weight: 700),
+                  style: PlainUi.of(context)
+                      ? PtgText.body(18, weight: 800)
+                      : PtgText.display(21, weight: 700),
                 ),
               ),
             ),

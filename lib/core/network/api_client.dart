@@ -98,15 +98,19 @@ class ApiClient {
   Future<ApiEnvelope> delete(String path, {Object? body}) =>
       _send('DELETE', path, body: body);
 
-  /// Multipart upload (avatar, contest entry).
+  /// Multipart upload (avatar, contest entry, a story with its cover). The
+  /// file is optional; [fields] are sent beside it.
   Future<ApiEnvelope> upload(
     String path, {
-    required String field,
-    required String filePath,
+    String? field,
+    String? filePath,
     String? fileName,
+    Map<String, dynamic> fields = const {},
   }) async {
     final form = FormData.fromMap({
-      field: await MultipartFile.fromFile(filePath, filename: fileName),
+      ...fields,
+      if (field != null && filePath != null)
+        field: await MultipartFile.fromFile(filePath, filename: fileName),
     });
     final token = readToken();
     try {

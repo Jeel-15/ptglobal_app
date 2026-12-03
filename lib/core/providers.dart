@@ -126,3 +126,9 @@ class SessionNotifier extends Notifier<SessionState> {
 final sessionProvider = NotifierProvider<SessionNotifier, SessionState>(
   SessionNotifier.new,
 );
+
+/// Students take part in contests, events and the cart; school and college
+/// staff only read them (as on the website).
+final isStudentProvider = Provider<bool>(
+  (ref) => ref.watch(sessionProvider.select((s) => s.user?.isStudent ?? true)),
+);

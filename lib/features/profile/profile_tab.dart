@@ -13,7 +13,6 @@ import '../../core/theme.dart';
 import '../../core/ui.dart';
 import '../../core/util/json.dart';
 import '../../core/widgets.dart';
-import '../../core/session/auth_models.dart';
 import '../home/data/dashboard.dart';
 import 'account_screen.dart';
 import 'contact_screen.dart';
@@ -127,34 +126,7 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
     if (pick == 'remove') await _removeAvatar();
   }
 
-  Future<void> _signOut() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Text('Sign out?', style: PtgText.display(22)),
-        content: Text(
-          'You can sign back in anytime.',
-          style: PtgText.body(15, color: Ptg.muted),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: Text('Stay', style: PtgText.body(15, weight: 800)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(
-              'Sign out',
-              style: PtgText.body(15, weight: 800, color: Ptg.danger),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) await ref.read(sessionProvider.notifier).signOut();
-  }
+  Future<void> _signOut() => confirmSignOut(context, ref);
 
   @override
   Widget build(BuildContext context) {
@@ -181,7 +153,7 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
           children: [
-            _Header(
+            ProfileHeader(
               user: user,
               campus: dash?.campusLine ?? data?.campusLine,
               track: data == null || !data.hasStudent
@@ -368,153 +340,6 @@ class _ProfileTabState extends ConsumerState<ProfileTab> {
 }
 
 /// Photo, name, campus and the way to edit.
-class _Header extends StatelessWidget {
-  const _Header({
-    required this.user,
-    required this.campus,
-    required this.track,
-    required this.busy,
-    required this.onAvatar,
-    required this.onEdit,
-  });
-  final AuthUser? user;
-  final String? campus;
-  final String track;
-  final bool busy;
-  final VoidCallback onAvatar;
-  final VoidCallback? onEdit;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(28),
-      gradient: const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Ptg.navyDeep, Ptg.navy, Color(0xFF0D3552)],
-      ),
-    ),
-    child: Column(
-      children: [
-        Semantics(
-          button: true,
-          label: 'Change profile photo',
-          child: Pressable(
-            onTap: onAvatar,
-            child: SizedBox(
-              width: 104,
-              height: 104,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Container(
-                    width: 104,
-                    height: 104,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Ptg.teal, width: 3),
-                    ),
-                  ),
-                  ClipOval(
-                    child: SizedBox(
-                      width: 92,
-                      height: 92,
-                      child: NetImage(
-                        user?.avatarUrl,
-                        fallback: Container(
-                          color: Ptg.tintTeal,
-                          alignment: Alignment.center,
-                          child: Text(
-                            user?.initials ?? '?',
-                            style: PtgText.display(30, color: Ptg.tealDark),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    right: 2,
-                    bottom: 2,
-                    child: Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: Ptg.orange,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Ptg.navy, width: 2.5),
-                      ),
-                      child: busy
-                          ? const SizedBox(
-                              width: 15,
-                              height: 15,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Ptg.navy,
-                              ),
-                            )
-                          : const Icon(
-                              Icons.photo_camera_rounded,
-                              size: 15,
-                              color: Ptg.navy,
-                            ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        Text(
-          user?.name ?? '',
-          textAlign: TextAlign.center,
-          style: PtgText.display(
-            25,
-            weight: 700,
-            color: Colors.white,
-            height: 1.15,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          decoration: BoxDecoration(
-            color: Ptg.teal.withValues(alpha: .3),
-            borderRadius: BorderRadius.circular(99),
-          ),
-          child: Text(
-            track,
-            style: PtgText.body(12.5, weight: 800, color: Ptg.tealLight),
-          ),
-        ),
-        if ((campus ?? '').isNotEmpty) ...[
-          const SizedBox(height: 10),
-          Text(
-            campus!,
-            textAlign: TextAlign.center,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: PtgText.body(
-              12.5,
-              weight: 700,
-              color: Colors.white.withValues(alpha: .72),
-              height: 1.35,
-            ),
-          ),
-        ],
-        const SizedBox(height: 16),
-        ChunkyButton(
-          label: 'Edit profile',
-          icon: Icons.edit_rounded,
-          height: 48,
-          onPressed: onEdit,
-        ),
-      ],
-    ),
-  );
-}
-
 /// Contests, certificates and best score; the first two open their tabs.
 class _Numbers extends StatelessWidget {
   const _Numbers({required this.items});

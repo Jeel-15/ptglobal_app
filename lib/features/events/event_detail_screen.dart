@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/files.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/feedback.dart';
+import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../contests/data/payment_guard.dart';
@@ -126,6 +127,11 @@ class _EventDetailState extends ConsumerState<EventDetailScreen> {
   }
 
   Widget _cta(EventDetailData d) {
+    if (!ref.watch(isStudentProvider)) {
+      return const BottomNote(
+        'Event registration is for students. You can read everything here.',
+      );
+    }
     if (d.isRegistered) {
       return Column(
         mainAxisSize: MainAxisSize.min,

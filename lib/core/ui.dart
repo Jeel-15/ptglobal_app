@@ -170,8 +170,57 @@ class _StateMessageState extends State<StateMessage> {
     super.dispose();
   }
 
+  /// The staff app's version: words and a button, no mascot.
+  Widget _plain(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: const BoxDecoration(
+              color: Color(0xFFEDF0F6),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              widget.onAction != null
+                  ? Icons.cloud_off_rounded
+                  : Icons.search_off_rounded,
+              size: 34,
+              color: Ptg.navy,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            widget.title,
+            textAlign: TextAlign.center,
+            style: PtgText.body(16, weight: 800),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            widget.body,
+            textAlign: TextAlign.center,
+            style: PtgText.body(14, color: Ptg.muted),
+          ),
+          if (widget.onAction != null) ...[
+            const SizedBox(height: 14),
+            OutlinedButton(
+              onPressed: widget.onAction,
+              child: Text(widget.actionLabel ?? 'Retry'),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+
   @override
-  Widget build(BuildContext context) => Center(
+  Widget build(BuildContext context) =>
+      PlainUi.of(context) ? _plain(context) : _playful(context);
+
+  Widget _playful(BuildContext context) => Center(
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
       child: Column(

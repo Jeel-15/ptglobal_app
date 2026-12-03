@@ -173,3 +173,24 @@ class _FinishState extends ConsumerState<FinishProfileScreen> {
     ],
   );
 }
+
+/// A parent signed in. The website has no parent portal yet, so there is
+/// nothing to show: say so kindly instead of showing student screens.
+class ParentNoticeScreen extends ConsumerWidget {
+  const ParentNoticeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => _GateLayout(
+    title: 'Parent access is coming soon',
+    message:
+        'Following your child on the app is not ready yet. For now, your '
+        "child's own account shows their contests, results and certificates.",
+    mood: PipMood.shy,
+    children: [
+      ChunkyButton(
+        label: 'Sign out',
+        onPressed: () => ref.read(sessionProvider.notifier).signOut(),
+      ),
+    ],
+  );
+}
