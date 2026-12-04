@@ -112,6 +112,11 @@ Source: web `my/profile/{dashboard|profile|contests|certificates}` + public cont
 
 ## 5. Log (newest first)
 
+### 2026-12-03 - Moved to a Mac (app setup)
+- Paths now: app `~/Documents/PTglobal/ptglobal_app`, web `~/Documents/ptglobal_web/ptglobaledu`. Windows `tool/start_local.ps1` does not run here.
+- Installed Flutter 3.44.0 (`~/development/flutter`) and Android Studio; restored `~/.android/debug.keystore`; removed Windows `build` / `.dart_tool`; new `android/local.properties`; Gradle memory 8G -> 3G (8 GB Mac).
+- Checked: pub get, analyze clean, 190 tests pass. Left: Android SDK (Android Studio wizard), phone pairing, release build. Web setup and Xcode/iOS not done.
+
 ### 2026-12-03 - Admin app colours v3 (professional)
 - User feedback on v2: gradients and many colours looked like a circus. Same layout, now solid navy + white + grey; colour only where it means something (status, trend, import result, reject / delete).
 - Removed the per-subject colour system from the staff code. Student app unchanged. No web changes.
