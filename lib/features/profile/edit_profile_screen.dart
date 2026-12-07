@@ -43,6 +43,43 @@ class _EditState extends ConsumerState<EditProfileScreen> {
 
   bool get _school => widget.data.isSchool;
 
+  late String _initial;
+
+  /// Everything the person can change, as one string.
+  String _sig() => [
+    _name.text,
+    _wa.text,
+    _addr.text,
+    _pin.text,
+    _gender,
+    _dob,
+    for (final e in _sel.entries) '${e.key}:${e.value?.id}',
+  ].join('|');
+
+  bool get _dirty => !_saving && _sig() != _initial;
+
+  Future<void> _leave() async {
+    final navigator = Navigator.of(context);
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Discard changes?'),
+        content: const Text('What you changed here has not been saved.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Keep editing'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (discard == true) navigator.pop(false);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -82,6 +119,12 @@ class _EditState extends ConsumerState<EditProfileScreen> {
       ]) {
         seed(k.$1, k.$2);
       }
+    }
+    _initial = _sig();
+    for (final c in [_name, _wa, _addr, _pin]) {
+      c.addListener(() {
+        if (mounted) setState(() {});
+      });
     }
   }
 
@@ -232,260 +275,267 @@ class _EditState extends ConsumerState<EditProfileScreen> {
   Widget build(BuildContext context) {
     final cid = _id('country');
     final sid = _id('state');
-    return Scaffold(
-      backgroundColor: Ptg.cream,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        title: Text('Edit profile', style: PtgText.display(22, weight: 700)),
-        leading: IconButton(
-          tooltip: 'Close',
-          icon: const Icon(Icons.close_rounded, color: Ptg.navy),
-          onPressed: () => Navigator.of(context).pop(false),
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _leave();
+      },
+      child: Scaffold(
+        backgroundColor: Ptg.cream,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          title: Text('Edit profile', style: PtgText.display(22, weight: 700)),
+          leading: IconButton(
+            tooltip: 'Close',
+            icon: const Icon(Icons.close_rounded, color: Ptg.navy),
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
         ),
-      ),
-      // Save stays in reach however long the form is.
-      bottomNavigationBar: Material(
-        color: Colors.white,
-        child: SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              10,
-              20,
-              10 + MediaQuery.viewInsetsOf(context).bottom,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_err != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      _err!,
-                      textAlign: TextAlign.center,
-                      style: PtgText.body(14, color: Ptg.danger, weight: 800),
+        // Save stays in reach however long the form is.
+        bottomNavigationBar: Material(
+          color: Colors.white,
+          child: SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                10,
+                20,
+                10 + MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_err != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        _err!,
+                        textAlign: TextAlign.center,
+                        style: PtgText.body(14, color: Ptg.danger, weight: 800),
+                      ),
                     ),
+                  ChunkyButton(
+                    label: 'Save',
+                    height: 52,
+                    loading: _saving,
+                    onPressed: _save,
                   ),
-                ChunkyButton(
-                  label: 'Save',
-                  height: 52,
-                  loading: _saving,
-                  onPressed: _save,
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        children: [
-          _Section('Account', [
-            _text('Full name', _name, err: _e('name')),
-            _text(
-              'WhatsApp number',
-              _wa,
-              err: _e('whatsapp'),
-              digits: 10,
-              keyboard: TextInputType.number,
-            ),
-            Text(
-              "Email and mobile can't be changed here.",
-              style: PtgText.body(12.5, color: Ptg.muted, weight: 700),
-            ),
-          ]),
-          _Section('Campus', [
-            _sel_('Country', 'country', 'countries', {}, 'country_id'),
-            _sel_(
-              'State',
-              'state',
-              'states',
-              {'country_id': cid},
-              'state_id',
-              need: cid != null,
-            ),
-            _sel_(
-              'City',
-              'city',
-              'cities',
-              {'state_id': sid},
-              'city_id',
-              need: sid != null,
-              search: true,
-            ),
-            if (_school) ...[
-              _sel_(
-                'School',
-                'school',
-                'schools',
-                // Like the website: the profile form lists every school; only
-                // finishing sign-up narrows them to the board.
-                {
-                  if (widget.data.user.needsOnboarding)
-                    'board_id': _id('board'),
-                },
-                'school_id',
-                search: true,
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            _Section('Account', [
+              _text('Full name', _name, err: _e('name')),
+              _text(
+                'WhatsApp number',
+                _wa,
+                err: _e('whatsapp'),
+                digits: 10,
+                keyboard: TextInputType.number,
               ),
+              Text(
+                "Email and mobile can't be changed here.",
+                style: PtgText.body(12.5, color: Ptg.muted, weight: 700),
+              ),
+            ]),
+            _Section('Campus', [
+              _sel_('Country', 'country', 'countries', {}, 'country_id'),
               _sel_(
-                'Board',
-                'board',
-                'boards',
+                'State',
+                'state',
+                'states',
                 {'country_id': cid},
-                'board_id',
+                'state_id',
                 need: cid != null,
               ),
               _sel_(
-                'Class / Grade',
-                'grade',
-                'grades',
-                {
-                  'board_id': _id('board'),
-                  if (widget.data.user.needsOnboarding)
-                    'medium_id': _id('medium'),
-                },
-                'grade_id',
-                need: _id('board') != null,
-                fallback: widget.data.user.needsOnboarding
-                    ? {'board_id': ?_id('board')}
-                    : null,
-              ),
-              _sel_(
-                'Medium',
-                'medium',
-                'mediums',
-                // Profile form: every medium. Finishing sign-up: the board's,
-                // or every medium when the board has none listed.
-                widget.data.user.needsOnboarding
-                    ? {'board_id': _id('board')}
-                    : {'common': 1},
-                'medium_id',
-                need: !widget.data.user.needsOnboarding || _id('board') != null,
-                fallback: widget.data.user.needsOnboarding
-                    ? {'common': 1, 'country_id': ?cid}
-                    : null,
-              ),
-            ] else ...[
-              _sel_(
-                'College',
-                'college',
-                'colleges',
-                {},
-                'college_id',
+                'City',
+                'city',
+                'cities',
+                {'state_id': sid},
+                'city_id',
+                need: sid != null,
                 search: true,
               ),
-              _sel_(
-                'Degree level',
-                'degree_level',
-                'degree-levels',
-                {'college_id': _id('college')},
-                'degree_level_id',
-                need: _id('college') != null,
-                // A college with no programmes listed gets the common list.
-                fallback: {'common': 1, 'country_id': ?cid},
+              if (_school) ...[
+                _sel_(
+                  'School',
+                  'school',
+                  'schools',
+                  // Like the website: the profile form lists every school; only
+                  // finishing sign-up narrows them to the board.
+                  {
+                    if (widget.data.user.needsOnboarding)
+                      'board_id': _id('board'),
+                  },
+                  'school_id',
+                  search: true,
+                ),
+                _sel_(
+                  'Board',
+                  'board',
+                  'boards',
+                  {'country_id': cid},
+                  'board_id',
+                  need: cid != null,
+                ),
+                _sel_(
+                  'Class / Grade',
+                  'grade',
+                  'grades',
+                  {
+                    'board_id': _id('board'),
+                    if (widget.data.user.needsOnboarding)
+                      'medium_id': _id('medium'),
+                  },
+                  'grade_id',
+                  need: _id('board') != null,
+                  fallback: widget.data.user.needsOnboarding
+                      ? {'board_id': ?_id('board')}
+                      : null,
+                ),
+                _sel_(
+                  'Medium',
+                  'medium',
+                  'mediums',
+                  // Profile form: every medium. Finishing sign-up: the board's,
+                  // or every medium when the board has none listed.
+                  widget.data.user.needsOnboarding
+                      ? {'board_id': _id('board')}
+                      : {'common': 1},
+                  'medium_id',
+                  need:
+                      !widget.data.user.needsOnboarding || _id('board') != null,
+                  fallback: widget.data.user.needsOnboarding
+                      ? {'common': 1, 'country_id': ?cid}
+                      : null,
+                ),
+              ] else ...[
+                _sel_(
+                  'College',
+                  'college',
+                  'colleges',
+                  {},
+                  'college_id',
+                  search: true,
+                ),
+                _sel_(
+                  'Degree level',
+                  'degree_level',
+                  'degree-levels',
+                  {'college_id': _id('college')},
+                  'degree_level_id',
+                  need: _id('college') != null,
+                  // A college with no programmes listed gets the common list.
+                  fallback: {'common': 1, 'country_id': ?cid},
+                ),
+                _sel_(
+                  'Degree',
+                  'degree',
+                  'degrees',
+                  {
+                    'degree_level_id': _id('degree_level'),
+                    'college_id': _id('college'),
+                    'include_id': widget.data.id('degree_id'),
+                  },
+                  'degree_id',
+                  need: _id('degree_level') != null,
+                ),
+                _sel_(
+                  'Major',
+                  'major',
+                  'majors',
+                  {
+                    'degree_id': _id('degree'),
+                    'include_id': widget.data.id('major_id'),
+                  },
+                  'major_id',
+                  need: _id('degree') != null,
+                ),
+                _sel_(
+                  'Semester',
+                  'semester',
+                  'semesters',
+                  {'major_id': _id('major'), 'degree_id': _id('degree')},
+                  'semester_id',
+                  need: _id('major') != null,
+                ),
+              ],
+            ]),
+            _Section('Personal', [
+              Text(
+                'Gender',
+                style: PtgText.body(13, color: Ptg.muted, weight: 800),
               ),
-              _sel_(
-                'Degree',
-                'degree',
-                'degrees',
-                {
-                  'degree_level_id': _id('degree_level'),
-                  'college_id': _id('college'),
-                  'include_id': widget.data.id('degree_id'),
-                },
-                'degree_id',
-                need: _id('degree_level') != null,
-              ),
-              _sel_(
-                'Major',
-                'major',
-                'majors',
-                {
-                  'degree_id': _id('degree'),
-                  'include_id': widget.data.id('major_id'),
-                },
-                'major_id',
-                need: _id('degree') != null,
-              ),
-              _sel_(
-                'Semester',
-                'semester',
-                'semesters',
-                {'major_id': _id('major'), 'degree_id': _id('degree')},
-                'semester_id',
-                need: _id('major') != null,
-              ),
-            ],
-          ]),
-          _Section('Personal', [
-            Text(
-              'Gender',
-              style: PtgText.body(13, color: Ptg.muted, weight: 800),
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final g in const [
-                  ('female', 'Female'),
-                  ('male', 'Male'),
-                  ('other', 'Other'),
-                ])
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final g in const [
+                    ('female', 'Female'),
+                    ('male', 'Male'),
+                    ('other', 'Other'),
+                  ])
+                    ChoiceChip(
+                      label: Text(g.$2),
+                      selected: _gender == g.$1,
+                      onSelected: (v) =>
+                          setState(() => _gender = v ? g.$1 : null),
+                      selectedColor: Ptg.tintTeal,
+                      labelStyle: PtgText.body(14, weight: 800),
+                      side: BorderSide(
+                        color: _gender == g.$1 ? Ptg.teal : Ptg.line,
+                        width: 1.5,
+                      ),
+                    ),
                   ChoiceChip(
-                    label: Text(g.$2),
-                    selected: _gender == g.$1,
-                    onSelected: (v) =>
-                        setState(() => _gender = v ? g.$1 : null),
+                    label: const Text('Prefer not to say'),
+                    selected: _gender == null,
+                    onSelected: (_) => setState(() => _gender = null),
                     selectedColor: Ptg.tintTeal,
                     labelStyle: PtgText.body(14, weight: 800),
                     side: BorderSide(
-                      color: _gender == g.$1 ? Ptg.teal : Ptg.line,
+                      color: _gender == null ? Ptg.teal : Ptg.line,
                       width: 1.5,
                     ),
                   ),
-                ChoiceChip(
-                  label: const Text('Prefer not to say'),
-                  selected: _gender == null,
-                  onSelected: (_) => setState(() => _gender = null),
-                  selectedColor: Ptg.tintTeal,
-                  labelStyle: PtgText.body(14, weight: 800),
-                  side: BorderSide(
-                    color: _gender == null ? Ptg.teal : Ptg.line,
-                    width: 1.5,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            _box(
-              'Date of birth',
-              _dob == null
-                  ? 'Select date'
-                  : DateFormat('d MMM y').format(_dob!),
-              onTap: () async {
-                final now = DateTime.now();
-                final d = await showDatePicker(
-                  context: context,
-                  initialDate: _dob ?? DateTime(now.year - 18),
-                  firstDate: DateTime(1950),
-                  lastDate: now.subtract(const Duration(days: 1)),
-                );
-                if (d != null) setState(() => _dob = d);
-              },
-              err: _e('date_of_birth'),
-              placeholder: _dob == null,
-            ),
-            _text('Address', _addr, err: _e('address')),
-            _text(
-              'Pincode',
-              _pin,
-              err: _e('pincode'),
-              digits: 6,
-              keyboard: TextInputType.number,
-            ),
-          ]),
-        ],
+                ],
+              ),
+              const SizedBox(height: 14),
+              _box(
+                'Date of birth',
+                _dob == null
+                    ? 'Select date'
+                    : DateFormat('d MMM y').format(_dob!),
+                onTap: () async {
+                  final now = DateTime.now();
+                  final d = await showDatePicker(
+                    context: context,
+                    initialDate: _dob ?? DateTime(now.year - 18),
+                    firstDate: DateTime(1950),
+                    lastDate: now.subtract(const Duration(days: 1)),
+                  );
+                  if (d != null) setState(() => _dob = d);
+                },
+                err: _e('date_of_birth'),
+                placeholder: _dob == null,
+              ),
+              _text('Address', _addr, err: _e('address')),
+              _text(
+                'Pincode',
+                _pin,
+                err: _e('pincode'),
+                digits: 6,
+                keyboard: TextInputType.number,
+              ),
+            ]),
+          ],
+        ),
       ),
     );
   }

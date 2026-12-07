@@ -428,3 +428,171 @@ Profile tab: centred header with full campus name + Edit; tappable numbers; "Fin
 - App: staff shell = Dashboard, **Manage** (module tiles by permission, `console_modules.dart` registry), Profile. Students module: list (tabs with counts, track/OTP filters, search, infinite scroll, multi-select OTP verify), profile page with the web's sections, Approve/Reject (reason), Set password, Verify OTP, each only if the server says `can`. Bug caught by test and fixed (text box used after dialog closed). 184 app tests, analyze clean.
 - Route map: Students 9 routes done, 4 todo (store, update, destroy, import). Local data: Principal now has student.add/edit; 7 new students (pending/approved/rejected) for the Principal's school and college 174.
 - Next: Students add/edit/import, then Staff.
+
+### 2026-12-07 — Staff module, slice 1 (list, profile, delete)
+- Web (API only, not committed): `Api/V1/Console/StaffController` (+ `ConsoleController::allow`), `Services/Api/StaffAdminService`, routes `GET /console/staff`, `GET|DELETE /console/staff/{school|college}/{id}`. Same rules as the website: `staff.view/delete`, campus must be chosen first, only your own campuses, owner cannot be deleted, delete uses the website's `StaffService`. Tests: `StaffConsoleTest` 8 pass; whole web API suite 139 tests, 138 pass, 1 skipped.
+- App: `features/staff/staff/` (list with campus pick, auto-pick when only one, search, infinite scroll; profile with sections; Delete only with `can.delete`, with confirm). Module "Staff" registered under People (`staff.view`). `test/staff_staff_test.dart` 6 tests; app total 196 pass, analyze clean.
+- Route map: Staff index/data/show/destroy = done. Todo: store, update, roles, form-schema (slice 2: add/edit with the role's own fields), permissions, permissions-sync (slice 3).
+- Not yet on the phone (phone was offline). Local data to add (ptgl_db only): give Principal staff.add/edit/delete/assign + a few extra staff.
+
+### 2026-12-07 — Staff module, slice 2 (add / edit with the role's own fields)
+- Web (API only, not committed): `GET /console/staff/roles`, `GET /console/staff/form-schema`, `GET /console/staff/{type}/{id}/form`, `POST /console/staff`, `PUT /console/staff/{type}/{id}`. They call the website's own `StaffService` (`resolveCampus`, `assertRoleForCampus`, `validatePayload`, `teachingMetaFromInput`, `create`, `update`) so the rules and error messages are the same; extra: a role the person may not manage is refused (403). `StaffConsoleTest` now 13 tests; whole web API suite 144 tests, 143 pass, 1 skipped.
+- App: `StaffFormScreen` (add from the list's "Add staff" button, edit from the profile's pencil): choose role -> account (name, email, 10-digit mobile, password, active) -> the role's own fields by type (text, textarea, email, number, date, select, multiselect) -> teaching block for Teacher/Principal (board, medium, classes) and HOD/Professor (degree level, degree, major, semesters) with the website's required rules. Server errors show under the field; unsaved changes ask before leaving.
+- Found by a test: list answers (`data` as a plain list) reach the app as `{items: [...]}`; fixed in `roles()`.
+- App tests: `test/staff_staff_test.dart` 9 tests.
+- Route map: Staff store, update, roles, form-schema done. Todo: permissions, permissions-sync (slice 3).
+- Local data (ptgl_db only): Principal role now has staff.add/edit/delete/assign; 3 extra staff in school 1 (Anita Joshi, Rohan Desai, Kiran Mehta; password `Test@12345`).
+
+### 2026-12-07 — Staff slices 1 + 2 tested on the real phone (local API, Principal login)
+- Done by hand on the phone (release build, wireless adb): login -> Manage -> Staff list (5 members, search box, Add button) -> Add staff (role picker, account fields, role fields, Board -> Medium -> Classes multi-pick) -> saved, list went to 6 -> profile (sections) -> Edit (saved values and teaching scope came back, "Staff member updated.") -> Delete with confirm (list back to 5).
+- Server errors showed under the right fields (email/phone/password/designation required).
+- Fixed after the test: error text said "fields.designation" -> now the field label; the bottom error note cleared as soon as the person edits; list row no longer repeats the role as the designation. App tests 199 pass, analyze clean (these fixes are not on the phone yet; next build has them).
+- Known small things: classes show as "5, 6" (same as the website's label); `adb install` drops `adb reverse` — run `adb reverse tcp:8000 tcp:8001` after each install.
+
+### 2026-12-07 — Staff module, slice 3 (permissions) — Staff module code-complete
+- Web (API only, not committed): `GET|PUT /console/staff/{type}/{id}/permissions` (`staff.assign`). It calls the website's `UserPermissionOverrideService::modalPayload` and `syncFromEffectiveForActor` with `PermissionCeilingService`, so only the switches this person's role may hand on (the role's grant catalog ∩ own permissions) can change and the rest stay as they are. `StaffConsoleTest` 15 tests; web API suite 146 tests, 145 pass, 1 skipped.
+- App: profile "Permissions" button (only with `can.assign`) -> `StaffPermissionsScreen`: modules grouped (Institutions, Content, …), expandable, one switch per permission plus "All", tags "From the role" / "Added for this person" / "Removed for this person", Save only when something changed, leave asks to discard. `test/staff_staff_test.dart` 11 tests.
+- Route map: all 10 Staff routes done.
+- Local data (ptgl_db only): Principal role's grant catalog set to student.*, dashboard.view, staff.view, campus_role.view, campus_profile.view, contest/event/blog_post.view (it was empty = locked).
+- Web note for the web dev: a role with no grant catalog hands on nothing (the window shows "nothing to hand on"); that is the website's rule, kept.
+- Phone test (2026-12-07, release build, local API): Principal → Staff → Meera Teacher → Permissions: modules load, tags show, toggling Blog "View" gives "Added for this person", Save enables, toast "Staff permissions saved.", API confirms override `blog_post.view = allow`. Staff module = ready for the user's side-by-side tick.
+
+## Module 5 — Campus roles (2026-12-07)
+- Web (API only, not committed): `app/Http/Controllers/Api/V1/Console/CampusRoleController.php` + 10 routes under `/console/campus-roles` (list, parents, show, store 201, update, delete, GET|PUT permissions, GET|PUT fields). Uses the website's `CampusRolePolicy`, `CampusRoleService` and `PermissionCeilingService`. Tests: `CampusRoleConsoleTest` 7 tests; whole `tests/Feature/Api` = 153 tests, 152 pass, 1 skipped.
+- One deliberate difference from the website: when saving a role's permissions, switches the signed-in person cannot see (outside their ceiling) are kept; the website's window would drop them. Tell the web dev if they want the website to match.
+- App: `lib/features/staff/roles/` — list (campus pick, search, paging, "Add role"), role page (About, Permissions, Form fields, edit, delete), add/edit form (name, description, under which role, active), permissions screen (modules, switches, "All"), form-fields screen (add/change/remove a field, kind of answer, choices, required). Module shows with `campus_role.view`. `test/staff_roles_test.dart` 8 tests.
+- Not in the app (same as before, small): reordering fields (they keep the order they are added in).
+- Route map: all 11 Campus roles routes = done.
+- Phone test (2026-12-07, release build, local API, Principal): Manage → Campus roles → list (4 system roles, locked), Add role "Librarian" → role page, Permissions (Blog view on, saved, count 1), Form fields (added "Library card no", required, saved in DB), Delete → role gone. Not tried on phone: edit form, system-role page (read-only), college campus.
+- Local data (ptgl_db only): Principal role got campus_role.add/edit/delete/assign for testing.
+
+## Web vs app audit (2026-12-07, before Campus profile)
+Checked: Students, Staff, Campus roles — web code, API and app, same login.
+- OK: app menu = the website sidebar's own `@can` (student.view / campus_role.view / staff.view); `permissions` in login/me = the website's gate (`$user->can`). Matrix with the real seeded roles (Developer, Super Admin, School Admin, College Admin, Principal, Teacher, Staff, Professor, Student): page open on API exactly when the gate says yes (`ConsoleAccessTest`).
+- OK: Staff list query/search/campus scope = website's; Campus roles list total, row buttons and permission switches = website's (parity tests in `StaffConsoleTest`, `CampusRoleConsoleTest`). Staff form = website's fields (status, password, role fields, teaching scope).
+- FIXED (web API): `/console/*` had no copy of the website's `staff.console` gate (students/parents out; campus rejected or pending after login stopped). Added `app/Http/Middleware/EnsureApiConsole.php` on the console group: 403 `forbidden` / `campus_blocked`.
+- FIXED (app): permissions were re-read only on cold start; now also when the app returns to the front after 3+ minutes (`SessionNotifier.refreshIfStale`, test `session_refresh_test.dart`). A role changed on the website shows in the app without reinstall.
+- Numbers: web API suite 157 tests (156 pass, 1 skipped); app 210 tests pass; analyze clean. `/auth/me` 0.1 s.
+- Known, left as is: (1) the Campus roles permission save keeps switches outside the actor's ceiling (the website drops them); (2) the website hides inactive roles from the Campus roles list (`queryForActor` filters status), the app does the same; (3) Staff list query is copied from the website controller into `StaffAdminService` — if the website's query changes, the parity tests will fail and say so; (4) app does not sign out on `campus_blocked`, it shows the message.
+
+## Who sees what in the app today (2026-12-07, from real permissions)
+Student → student app. Parent → notice screen. All other roles → one admin app (navy); content by permission only (dashboard.view, student.view, staff.view, campus_role.view).
+| Role | Dashboard | Manage modules | Web view-menu items |
+|---|---|---|---|
+| Super Admin / Developer | yes | Students, Staff, Campus roles | 54 |
+| Principal | yes | Students, Staff, Campus roles | 11 |
+| Staff | yes | Staff | 6 |
+| Teacher | yes | none yet | 8 |
+| Professor | yes | none yet | 7 |
+Gaps = modules still to build (contests, events, blog, jury, masters, …). Phone-checked as Principal and Teacher only; Staff / Professor / Super Admin phone check pending (phone was locked 2026-12-07 12:35).
+
+## Module 6 — Campus profile (2026-12-07)
+- Web (API only, not committed): `Api/V1/Console/CampusProfileController` + `Services/Api/CampusProfileService`; `GET /console/campus-profile?campus=school-1` (campuses, can.edit, profile with read-only code/boards/state/city and the 3 certificate images) and `POST /console/campus-profile` (multipart; POST because of image upload). Same permissions (`campus_profile.view` / `.edit`), same campus rules as the website (`managesSchool/College`; an unmanaged campus key = nothing / 422 `no_campus`). The website keeps its rules inside the controller, so the validation rules are repeated in the service; `CampusProfileConsoleTest` (6 tests) sends the same bad input to the website and the API and compares the error fields.
+- App: `lib/features/staff/campus_profile/` — one screen (campus switch when more than one, editable fields, read-only code/boards/state/city, three image tiles with Add/Change/Remove, Save only when something changed, discard guard, field errors under the field). `ApiClient.upload` now takes several files. `test/campus_profile_test.dart` 6 tests.
+- Route map: both Campus profile routes = done (phone test still to do). Local images load only if the phone can reach the API host used in the image URL (`adb reverse tcp:8001 tcp:8001` for local testing).
+- Phone test (2026-12-07, release build, local API, Principal): Manage → "Campus" → Campus profile opens; fields load from the school; invalid email → error under the field and in the bottom note; valid email → "Campus profile saved." and DB updated (email, updated_by). Not tried on phone: picking an image from the gallery (PHPUnit covers upload/remove/validation), college campus, view-only role. Local DB: Principal role has campus_profile.view/.edit.
+- Totals after Module 6: web API suite 163 tests (162 pass, 1 skipped); app 216 tests pass; analyze clean.
+
+### UX fix – 2026-12-07 (Campus profile save then back)
+- Campus profile: after Save the screen now treats the saved values as the new "clean" state (and refreshes logo/signature/stamp from the server reply), so Back no longer asks "Discard changes?". Test: `after saving, going back does not ask to discard`.
+- Edit staff profile (name/phone): added the same discard guard (it had none; Back lost edits silently).
+- Still open: student `edit_profile_screen.dart` has no discard guard (many fields) – to do with the Students polish.
+
+## Module 7 – Schools / Colleges (part 1 of 2) – 2026-12-07
+- Web API (new, API-only): `CampusDirectoryController` → `GET /console/campuses/{school|college}` (tabs, counts, search), `GET …/{id}`, `POST …/{id}/approve|reject` (reason), `DELETE …/{id}`. Same policies as the website (SchoolPolicy / CollegePolicy): Super Admin sees all, others only their own; approve/reject/delete/add are Super Admin only. 4 PHPUnit tests; whole `tests/Feature/Api` 166 pass, 1 skipped.
+- App: `features/staff/campuses/` (list with tabs, detail, approve/reject with reason, delete). Menu items "Schools" (`school.view`) and "Colleges" (`college.view`). 5 app tests; app total 222 pass, analyze clean.
+- Local test login for this: `e2e.superadmin@example.test` / `Test@12345` (Super Admin).
+- NOT done yet (part 2): add / edit form (owner login, board, master attach fields), merge duplicates, owner permissions, CSV import + bulk import. CSV rows marked "later".
+- Not phone-tested yet.
+
+## Module 7 – Schools / Colleges (part 2 of 2) – 2026-12-07
+- Web API (API-only, calls the website's own SchoolController / CollegeController, so rules cannot drift): add (`POST /console/campuses/{kind}`), edit form data + save (`GET …/{id}/form`, `PUT …/{id}`), merge (`GET/POST …/{id}/merge`), owner permissions (`GET/PUT …/{id}/owner-permissions`), CSV import (`POST …/import`). Policies + the website's own permission checks are kept (Super Admin only for add/merge/import/owner switches). Whole `tests/Feature/Api`: 170 pass, 1 skipped.
+- App: add/edit form (contact person + login, campus, board/university with "add manually", country/state/city, status), merge screen, CSV import (with sample file), owner access (same switches window as staff). Discard guard on the form. App total all pass, analyze clean.
+- Route map: Schools/Colleges all `done` except `bulkImport` (country + boards bulk upload) = later.
+- Phone check still to do by the user (Super Admin: e2e.superadmin@example.test / Test@12345; also Principal as view/edit-only).
+
+## Module 7 – Schools / Colleges: phone test + web parity fixes – 2026-12-07
+- Tested on the real phone (release build, local API) with 3 logins. All results matched the website's rules:
+  - **Principal** (`e2e.principal1@example.test`): sees only own school, read-only (no add / edit / approve / delete).
+  - **School Admin** (`e2e.schooladmin1@example.test`, local role given `school.view` + `school.edit`): can edit own school; cannot add, approve, merge, delete.
+  - **Super Admin** (`e2e.superadmin@example.test`): add school with new owner login (DB: owner = School Admin role, SchoolMember made, school Approved/Manual); owner access (switch saved + shown as "Added for this person"); pending duplicate → "Possible duplicate" screen → Merge (duplicate removed); College approve (reason required, error clears when typing); Delete (soft delete, owner user kept); Colleges list (682, 6 pending). Server validation messages show under the fields.
+  - CSV import: API tested with curl (`csv_file`; skips use the web's rules, e.g. city must exist as spelled in masters). The Android file picker was not driven on the phone (widget-tested only).
+- Parity fixes found by this test (all fixed): Approve shows while status ≠ approved, Reject while status ≠ rejected (same as web); Merge is only inside the Approve flow (not a separate menu item); stale reason error and stale form note now clear on typing.
+- **Super Admin cannot sign in to the app by design** (API blocks Developer / Super Admin: code `staff_console`, same as the website's public login). The plan says Super Admin app login comes last. For this test I used a TEMPORARY local-only bypass in the web `AuthService`; it is **reverted** (checked: no `TEMP-TEST` left, file unchanged in git).
+- Local test data now: school id 3 "My Own School" = Rejected; college "My Own College" = Approved; user 589 (rakesh.mehta.school@example.test, School Admin) has no school (school deleted in test); demo import rows removed.
+- Tests after this: web `tests/Feature/Api` 170 pass / 1 skipped; app 227 pass; analyze clean.
+- Still to do: user's side-by-side tick for Students, Staff, Campus roles, Campus profile, Schools/Colleges; bulk upload (country + boards) = later; mail is not running locally so approve/reject emails are not really sent.
+
+## DECISION 2026-12-07 (client): no Super Admin / Developer in the mobile app
+- Super Admin and Developer work on the website only. The app never logs them in (API keeps blocking them, code `staff_console`) and has no screens/buttons for work only they can do.
+- Every other role, including roles a Super Admin creates later on the web, signs in and works by permission, the same as the web. What a Super Admin changes on the web (roles, permissions, schools, colleges) must show up in the app.
+- Done now (Schools / Colleges): removed from the app Add, Import CSV, Approve, Reject, Merge, Delete and Owner access (screens, repository calls, tests). The app keeps the list, tabs, search, detail and Edit (School Admin / College Admin edit their own campus; Principal / Staff view only). Route map rows for these = `web only (Super Admin / Developer)`. Plan file updated.
+- Web API endpoints for those actions are left in place (unused by the app).
+- App tests: 222 pass, analyze clean.
+- Role matrix (API, curl) for Schools / Colleges: Principal, School Admin, College Admin, Teacher, School, Professor, Student checked: list/detail/form/update allowed only on the own campus; add/approve/reject/merge/delete/import/owner access all 403; other campus 403/404; a School Admin cannot change approval_status. College Admin phone check: login, menu, own college only, Edit pencil.
+- Local test login added: `e2e.collegeadmin1@example.test` / `Test@12345` (College Admin of college 2; local College Admin role given `college.view` + `college.edit`, as the seeder does).
+
+## Module 8 – Contests, Part 1 (2026-12-07)
+- Web (API only): `ContestDirectoryController` + 4 routes under `/console/contests` (list with status tabs/counts/search, detail with stats, change status, delete). Gated by `contest.view` / `contest.edit` / `contest.delete`; not campus-scoped, like the website. Test: `ContestDirectoryConsoleTest` (3). Web `tests/Feature/Api`: 173 pass, 1 skipped.
+- App: `lib/features/staff/contests/` (data, list, detail). Menu "Contests" shows for `contest.view`. Status and Delete buttons show only with edit / delete permission. Delete asks first.
+- Local roles: School Admin and College Admin were given `contest.view/add/edit/score` (as the seeder does). School Admin has no `contest.delete` locally.
+- App tests 227 pass, analyze clean. Release build installed on the phone (adb reverse redone).
+- Route map: Contests index/data/show/status/destroy = done. Still todo: Add/Edit form, registrations, attempts, submissions, results, certificates, ceremony, questions.
+- Phone check of Contests still to do (School Admin, Principal, College Admin).
+
+## Leftovers cleared (2026-12-07)
+- Contests Part 1 phone test (College Admin): list, tabs/counts, detail, Status change (Open→Draft→Open) work; Delete is hidden without `contest.delete`. Principal/School Admin rules covered by API role checks and app tests.
+- Role form: comment no longer says "only Super Admin" (system roles keep name/parent/status, as on the website).
+- Student Edit profile: now asks "Discard changes?" when going back after a change (2 tests).
+- Staff login: a 403 `campus_blocked` now signs the person out, like the website does (2 tests).
+- Local data: College Admin role given `staff.view/add/edit` as the seeder does, so the Staff menu shows for e2e.collegeadmin1.
+- Still open: gallery image pick not phone-tested; local mail not running; iPhone build needs Xcode; TRACKER header has old Windows paths.
+
+## Module 8 – Contests, Part 2: Registrations tab (2026-12-07)
+- Web (API only): `ContestRegistrationsConsoleController`: `GET /console/contests/{id}/registrations` (tabs counts, search, status filter) and `POST .../registrations/approve-paid` (relays the website's rule; e.g. "No fee is set..." comes through as 422). Permissions as on the website: `contest.registrations_view` or `contest.view`; mark paid needs `contest.registrations_approve_payment` or `contest.edit`. Contest detail now also returns `tabs` (which tabs the role may open). Tests: 3 new; `tests/Feature/Api` all pass.
+- App: Contest detail shows "Sections > Registrations" only when the role has that tab. Registrations screen: All/Confirmed/Pending/Cancelled tabs with counts, search, student, campus, category, SRN, status and payment badges; unpaid students of a paid contest can be ticked and marked paid (only with the permission, with a confirm).
+- App tests 233 pass, analyze clean. Release installed on the phone.
+- Next in Contests: Attempts (quiz), Submissions (art/essay/painting), Results (+ publish), Certificates, Ceremony, Questions, Jury, Add/Edit form.
+
+## Module 8 – Contests, Part 3: Attempts, Submissions, Results, Certificates (2026-12-07)
+- Web (API only): `ContestEntriesConsoleController` + 7 routes (`/console/contests/{id}/attempts|submissions|results|certificates`, `submissions/{s}/status`, `results/publish|unpublish`). Permissions = the website's (`*_view` or `contest.view`; accept/reject, publish need `contest.edit`/their own permission). Jury-only viewers see entry codes, not names (same blind-grading rule). Accept/reject and publish/unpublish go through the website's own code (emails, certificates, ranking). Tests: `ContestEntriesConsoleTest` (5). `tests/Feature/Api`: 181 pass, 1 skipped.
+- App: Contest page "Sections" lists Registrations, Quiz attempts (quiz) or Submissions (art/essay/painting), Results, Certificates, each only if the role has that tab. Attempts: status tabs, score, pass, certificate. Submissions: status tabs, Accept / Final accept / Reject buttons by server flags. Results: published state with Publish / Unpublish (with confirm), rank / winner list. Certificates: holder, type, issued, View and PDF links.
+- Phone check (College Admin, real data): Sections, Registrations (7), Results (published, rank #1), Certificates (2) OK. Publish/Unpublish and Accept/Reject not tapped on real data (they send emails); covered by web and app tests.
+- App tests 239 pass, analyze clean. Release installed. The new Staff menu also shows for College Admin now.
+- Still todo in Contests: attempt/submission detail views, exhibit/winner/replace file, staff certificates + block, certificate design, ceremony, questions, jury, Add/Edit form.
+
+## Module 8 – Contests, Part 4: entry details and certificate actions (2026-12-07)
+- Web (API only), in `ContestEntriesConsoleController`: attempt detail, submission detail, entry file stream (token-auth, because the website's link needs a browser login), exhibit/winner, replace file, block/unblock attempt certificate, issue campus certificates, block/unblock staff certificate. All go through the website's own code with its permissions; Jury-only viewers still get entry codes only.
+- Web bug found and handled in the API: the website checks "reason is required" only when `blocked` is sent as `1`; an app sends `true`, which would end in a server error. The API now validates it first (422 "reason required").
+- App: tap an attempt → Attempt detail (score, pass mark, ranks, subjects, student, times, certificate, Block/Unblock with reason). Tap a submission → Entry detail (file info, Open file, student, Gallery and winner, Replace file). Certificates tab: Block/Unblock for campus staff and "Issue campus certificates" (confirm), only with the permission.
+- App bug found by test and fixed: the reason box was disposed while its dialog was closing; the dialog now owns its text box.
+- Tests: web `tests/Feature/Api` 186 pass (1 skip) + replace-file tests; app 241 pass; analyze clean. Phone (College Admin): attempt detail OK on real data. Replace file success, exhibit, and block on real data not tapped (they change real data); the success path of replace-file is not covered by a test (needs a real stored file).
+- Still todo in Contests: certificate design, ceremony, questions, jury, Add/Edit form.
+
+## Module 8 – Contests, Part 5: Ceremony tab (2026-12-07)
+- Web (API only): `ContestCeremonyConsoleController` (`GET/POST /console/contests/{id}/ceremony`). Same permissions as the website (`contest.view`/`edit`/`ceremony_edit` to see, `ceremony_edit` or `edit` to save) and the same section rules/service. The website's save redirects with a flash message (no session in the API), so the API does the same saving itself: sections come as one JSON field, new pictures as `hero_image` and `item_images[<section>_<item>]`. Contest detail `tabs` now includes `ceremony`. Tests: 3 new; `tests/Feature/Api` 189 pass, 1 skip.
+- App: Contest "Sections > Ceremony": title, date, venue, intro, cover picture, Published switch, sections (Text / Photo gallery / Testimonials) with items and photos; add/remove; discard guard; read only without edit permission. App tests 243 pass; analyze clean. Phone: real saved page loads (College Admin). Save not tapped on real data.
+- NOT built, needs the client's decision: **Certificate design** (HTML designer with drag/drop on the website). A phone editor for raw HTML is poor; proposal = leave it on the website, the app shows the issued certificates only.
+- Jury tab of the contest page = Module 10 (Jury) in the plan.
+- Still todo in Contests: Questions, Add/Edit form. Then Module 10 Jury.
+
+## Module 8 – Contests, Part 6: Questions (2026-12-07)
+- Web (API only): `ContestQuestionsConsoleController` + 7 routes (`/console/contests/{id}/questions`, `/attached`, `/bank`, `/attach`, `/detach`, `/levels/{level}/settings`, `/{question}`). Website code does the work. Permissions as website: view = question.view / contest.questions_manage / contest.view; add = question.add / questions_manage / contest.edit; edit = question.edit / questions_manage / contest.edit. Upload-type contests get 404. Level settings keep the advanced play settings and certificate template unchanged. Only published questions can be attached. 3 new web tests; `tests/Feature/Api` 192 pass, 1 skip.
+- App: Contest "Sections > Questions" (quiz contests only): level tabs with counts, level settings (time, attempts, shuffle, pass mark, instructions) with Edit, attached questions (tap = question with options), remove, "Add from question bank" (search, tick several, add). Read only without permission. 5 new app tests; app 248 pass; analyze clean.
+- Not built (website only for now): create/edit a question inside the contest, CSV import, passages, reading materials, chapter bundles, classification toggle, bank filters by board/grade/subject.
+- Phone: release APK installed; phone checked (wireless adb): level settings, attached list, question detail and bank load real data; attach/remove/save not tapped on real data (tests cover them).
+
+## Module 8 – Contests, Part 7: Add / Edit contest, part A (2026-12-07)
+- Web (API only): `ContestFormConsoleController` + routes `GET /console/contests/form-options` (lists), `/form-options/cities?q=` and `/form-options/semesters?q=` (searched, because there are 395,000 semester rows), `POST /console/contests` (add), `GET /console/contests/{id}/form`, `POST /console/contests/{id}/update`. The website's own `store`/`update` and `ContestRequest` run, so every rule is the same (code/slug unique, a category is required, a quiz needs a level, dates in order, etc.). Permissions: contest.add / contest.edit. List now also says `can.add`.
+- Safe edit: on update, whatever the app does not send is filled from the saved contest first, so parts the app does not edit (schedule windows, reading materials, page sections, class ranges, yes/no switches, certificate templates) are never wiped by a save. Saved semesters are shown once per code and only resent when changed.
+- App: Contests list "+" (with contest.add) and the contest page pencil (with contest.edit). Form sections: Basics (name, code, type, for, academic year, status, jury), Categories and levels, Dates (with Clear), Fee (free/paid with country + board + amount + exchange rate + GST rows), Who can see it (countries, states, cities, mediums, semesters), About (short description, description, instructions, promo link, organiser/supporter/collaboration, remarks), Pictures and files (banner, details banner, 3 logos, brochure, exam rules, essay form), Other switches. Description and instructions are formatted text on the website: the phone edits plain text and replaces them only if changed. Discard guard on leaving.
+- Bugs found on the way: form-options first loaded all semesters and ran out of memory on real data (fixed with search); a title in the section header overflowed.
+- Tests: web 5 new (`ContestFormConsoleTest`), `tests/Feature/Api` 198 pass, 1 skip; app 4 new, 252 pass; analyze clean. Phone (College Admin): Edit form loads the real contest with its real values. Saving and adding not tapped on real data.
+- NOT in the app yet (part B, website only for now): schedule windows per level/country/board/school/college, reading materials, page sections (text/table), per-category class (grade) ranges, certificate templates, brochure/logos preview of already saved files.
+
+## Module 8 – Contests, Part 8: Add / Edit contest, part B (2026-12-07)
+- Web (API only): the same `ContestFormConsoleController` now also takes `schedule_windows`, `reading_materials` (with files `reading_material_files[i]`) and `page_sections` (with icons `page_section_icons[i]`), and the website's own services check them (schedule: country needed, end after start, board vs university, school vs college; materials: level of this contest, link or file; sections: heading, text or table limits). Options add universities, section types/places. New search `form-options/campuses?kind=school|college&q=`. The form shows schedule rows with names. 2 new web tests; `tests/Feature/Api` 199 pass, 1 skip.
+- App: Contest form section "More on the contest page" opens three editors: Schedule windows (level, country, state, board or university, school or college search, start/end), Reading materials (title, level, link, file), Page sections (heading, text or table with columns/rows, Info or Award tab, icon). They are only sent when opened and changed, so a save never touches what was not edited. Row checks run before Done.
+- Tests: app 3 new, 255 pass; analyze clean. Phone check below.
+- Still not in the app: per-category class (grade) ranges (a category with no linked grades must be fixed on the website first), certificate templates for a contest.
+- Real-data finding (part B): the SLAVA contest has a page section of the old type "prose", which the website's own save rejects ("must be text or a table"). The API now keeps old types as text on save, and the app shows them as Text. Checked by a rolled-back dry run of an edit on the real contest (200, counts of sections/windows/categories/levels unchanged, nothing saved). Phone: all three editors open on the real contest (1 schedule window, 3 page sections).

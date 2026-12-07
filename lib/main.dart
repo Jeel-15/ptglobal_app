@@ -44,14 +44,51 @@ class PtgApp extends ConsumerWidget {
       title: 'PTGLOBALEDU',
       debugShowCheckedModeBanner: false,
       theme: staff ? buildAdminTheme() : buildPtgTheme(),
-      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark.copyWith(
-          statusBarColor: Colors.transparent,
-          systemNavigationBarColor: Colors.transparent,
+      builder: (context, child) => _KeepSessionFresh(
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.dark.copyWith(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: Colors.transparent,
+          ),
+          child: child!,
         ),
-        child: child!,
       ),
       home: const SplashScreen(),
     );
   }
+}
+
+/// Re-reads the person's role and permissions when the app returns to the front
+/// (see [SessionNotifier.refreshIfStale]).
+class _KeepSessionFresh extends ConsumerStatefulWidget {
+  const _KeepSessionFresh({required this.child});
+  final Widget child;
+
+  @override
+  ConsumerState<_KeepSessionFresh> createState() => _KeepSessionFreshState();
+}
+
+class _KeepSessionFreshState extends ConsumerState<_KeepSessionFresh>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(ref.read(sessionProvider.notifier).refreshIfStale());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

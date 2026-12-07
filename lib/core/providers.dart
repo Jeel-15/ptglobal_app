@@ -70,9 +70,23 @@ class SessionNotifier extends Notifier<SessionState> {
     }
   }
 
+  DateTime _lastCheck = DateTime.now();
+
+  /// The website looks at a person's role on every page. The app keeps the
+  /// permissions it was given, so it asks again when it comes back to the
+  /// front after a few minutes away (a role changed meanwhile shows at once).
+  Future<void> refreshIfStale([
+    Duration after = const Duration(minutes: 3),
+  ]) async {
+    if (!state.signedIn) return;
+    if (DateTime.now().difference(_lastCheck) < after) return;
+    await _revalidate();
+  }
+
   /// Silently confirms the token is still valid and refreshes the profile
   /// line. Offline errors are ignored: the cached session keeps working.
   Future<void> _revalidate() async {
+    _lastCheck = DateTime.now();
     try {
       final r = await ref.read(apiProvider).get('/auth/me');
       final u = AuthUser.fromJson(asMap(r.data['user'] ?? r.data));

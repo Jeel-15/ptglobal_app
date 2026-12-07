@@ -1,3 +1,4 @@
+import 'dart:async';
 // The edit-profile dropdowns ask for the same lists as the website's form.
 import 'dart:convert';
 import 'dart:typed_data';
@@ -113,7 +114,66 @@ Future<_Server> _open(
   return server;
 }
 
+Future<void> _show(WidgetTester tester, ProfileData data) async {
+  final key = GlobalKey<NavigatorState>();
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(400, 1800);
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        prefsProvider.overrideWithValue(prefs),
+        apiProvider.overrideWithValue(
+          ApiClient(
+            readToken: () => 't',
+            dio: Dio(BaseOptions(baseUrl: 'http://x/api/v1'))
+              ..httpClientAdapter = _Server(),
+          ),
+        ),
+      ],
+      child: MaterialApp(
+        theme: buildPtgTheme(),
+        navigatorKey: key,
+        home: const SizedBox(),
+      ),
+    ),
+  );
+  unawaited(
+    key.currentState!.push(
+      MaterialPageRoute<void>(builder: (_) => EditProfileScreen(data: data)),
+    ),
+  );
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 void main() {
+  testWidgets('going back with nothing changed does not ask', (tester) async {
+    await _show(tester, _data('school'));
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Discard changes?'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('going back after a change asks before discarding', (
+    tester,
+  ) async {
+    await _show(tester, _data('school'));
+    await tester.enterText(find.byType(EditableText).first, 'Someone New');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Keep editing'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Discard changes?'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('profile form lists every school', (tester) async {
     final server = await _open(tester, _data('school'), 'School');
     expect(server.asked.single.path, endsWith('/masters/schools'));

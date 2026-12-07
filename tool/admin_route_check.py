@@ -2,7 +2,7 @@
 
 Run before and after each module, and whenever the web project changes:
 
-    py -I tool/admin_route_check.py
+    python3 -I tool/admin_route_check.py     (Windows: py -I ...)
 
 It asks the web project for its routes (php artisan route:list --json), compares
 them with docs/mobile-app/22-ADMIN-ROUTE-MAP.csv and prints:
@@ -20,8 +20,14 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAP = os.path.join(HERE, '..', '..', 'docs', 'mobile-app', '22-ADMIN-ROUTE-MAP.csv')
-WEB = os.environ.get('PTG_WEB', r'J:\laragon\www\ptglobal_web\ptglobaledu')
-PHP = os.environ.get('PHP', r'J:\laragon\bin\php\php-8.3.1-nts-Win32-vs16-x64\php.exe')
+if os.name == 'nt':
+    _WEB = r'J:\laragon\www\ptglobal_web\ptglobaledu'
+    _PHP = r'J:\laragon\bin\php\php-8.3.1-nts-Win32-vs16-x64\php.exe'
+else:  # the Mac (Herd)
+    _WEB = os.path.expanduser('~/Herd/ptglobaledu')
+    _PHP = os.path.expanduser('~/Library/Application Support/Herd/bin/php')
+WEB = os.environ.get('PTG_WEB', _WEB)
+PHP = os.environ.get('PHP', _PHP)
 
 
 def web_routes():

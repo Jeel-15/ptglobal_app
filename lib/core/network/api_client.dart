@@ -106,11 +106,16 @@ class ApiClient {
     String? filePath,
     String? fileName,
     Map<String, dynamic> fields = const {},
+
+    /// More files, by field name: {field: path} (a page with several images).
+    Map<String, String> files = const {},
   }) async {
     final form = FormData.fromMap({
       ...fields,
       if (field != null && filePath != null)
         field: await MultipartFile.fromFile(filePath, filename: fileName),
+      for (final e in files.entries)
+        e.key: await MultipartFile.fromFile(e.value),
     });
     final token = readToken();
     try {
@@ -261,6 +266,11 @@ class ApiClient {
         asStr(body['message']) ??
         (errs.isNotEmpty ? errs.values.first.first : 'Request failed');
     if (status == 401 && !_publicPaths.any(path.startsWith)) {
+      onUnauthorized?.call();
+    }
+    // The website logs the person out when their campus is rejected or
+    // suspended after sign-in; a token has no session, so the app does it.
+    if (status == 403 && asStr(body['code']) == 'campus_blocked') {
       onUnauthorized?.call();
     }
     throw ApiException(
