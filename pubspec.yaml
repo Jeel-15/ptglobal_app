@@ -45,6 +45,7 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/sounds/
 
   fonts:
     # Display / headings: chunky, friendly, rounded.

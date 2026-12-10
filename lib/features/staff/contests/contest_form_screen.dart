@@ -339,7 +339,7 @@ class _FormState extends ConsumerState<_Form> {
   );
 
   Future<void> _pickMany(String title, String key, String optionsKey) async {
-    FocusScope.of(context).unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     final r = await showModalBottomSheet<Map<int, String>>(
       context: context,
       isScrollControlled: true,

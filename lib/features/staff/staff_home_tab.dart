@@ -373,7 +373,7 @@ class _Dashboard extends StatelessWidget {
       children: [
         const AdmHeading('Today'),
         Text(d.scopeTitle, style: AdmText.strong()),
-        if (d.scopeNote.isNotEmpty)
+        if (d.scopeNote.isNotEmpty && !d.repeatsTitle)
           Text('Today: ${d.scopeNote}', style: AdmText.small()),
         const SizedBox(height: 12),
         LayoutBuilder(
@@ -393,6 +393,14 @@ class _Dashboard extends StatelessWidget {
           },
         ),
         for (final l in d.lists) ..._list(l),
+        if (d.insights.isNotEmpty) ...[
+          const AdmHeading('Insights'),
+          for (final (i, v) in d.insights.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: AdmReveal(order: i, child: _InsightCard(v)),
+            ),
+        ],
       ],
     );
   }
@@ -453,6 +461,9 @@ class _Figure extends StatelessWidget {
       c.change,
       c.changeLabel,
     ].where((v) => v.isNotEmpty).join(' ');
+    // "0%" is no change: a flat grey arrow, not a green climb.
+    final flat =
+        double.tryParse(c.change.replaceAll(RegExp(r'[^0-9.]'), '')) == 0;
     return MergeSemantics(
       child: AdmPanel(
         padding: const EdgeInsets.all(14),
@@ -463,11 +474,17 @@ class _Figure extends StatelessWidget {
               const Spacer(),
               if (c.change.isNotEmpty)
                 Icon(
-                  c.down
+                  flat
+                      ? Icons.trending_flat_rounded
+                      : c.down
                       ? Icons.trending_down_rounded
                       : Icons.trending_up_rounded,
                   size: 20,
-                  color: c.down ? Adm.bad : Adm.ok,
+                  color: flat
+                      ? Adm.muted
+                      : c.down
+                      ? Adm.bad
+                      : Adm.ok,
                 ),
             ],
           ),
@@ -487,6 +504,169 @@ class _Figure extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// One of the website's Insights charts: bars with the number beside each, a
+/// ring with a percentage, or a share bar. Solid colours only; every mark has
+/// its word and number next to it.
+class _InsightCard extends StatelessWidget {
+  const _InsightCard(this.v);
+  final Insight v;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: '${v.title}. ${_summary()}',
+    child: ExcludeSemantics(
+      child: AdmPanel(
+        padding: const EdgeInsets.all(14),
+        children: [
+          Text(v.title, style: AdmText.strong()),
+          if (v.subtitle.isNotEmpty) Text(v.subtitle, style: AdmText.small()),
+          const SizedBox(height: 12),
+          switch (v.key) {
+            'radial' => _ring(),
+            'bars' => _columns(),
+            _ => _rows(),
+          },
+        ],
+      ),
+    ),
+  );
+
+  String _summary() => v.key == 'radial'
+      ? '${v.label} ${v.values.isEmpty ? 0 : v.values.first} percent'
+      : [
+          for (var i = 0; i < v.values.length; i++)
+            '${i < v.labels.length ? v.labels[i] : ''} ${v.values[i]}',
+        ].join(', ');
+
+  /// Pipeline and share: a label, a bar as long as its share, the number.
+  Widget _rows() {
+    final top = v.values.fold<int>(0, (a, b) => b > a ? b : a);
+    final total = v.values.fold<int>(0, (a, b) => a + b);
+    final share = v.key == 'donut';
+    if (v.values.isEmpty || top == 0) {
+      return Text('Nothing yet.', style: AdmText.small());
+    }
+    return Column(
+      children: [
+        for (var i = 0; i < v.values.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        i < v.labels.length ? v.labels[i] : '',
+                        style: AdmText.small(),
+                      ),
+                    ),
+                    Text(
+                      share && total > 0
+                          ? '${v.values[i]} · ${(v.values[i] * 100 / total).round()}%'
+                          : '${v.values[i]}',
+                      style: AdmText.strong(),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: (share ? v.values[i] / total : v.values[i] / top)
+                        .clamp(0.0, 1.0),
+                    minHeight: 8,
+                    color: Adm.navy,
+                    backgroundColor: Adm.tile,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _ring() {
+    final pct = (v.values.isEmpty ? 0 : v.values.first).clamp(0, 100);
+    return Row(
+      children: [
+        SizedBox(
+          width: 88,
+          height: 88,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              SizedBox.expand(
+                child: CircularProgressIndicator(
+                  value: pct / 100,
+                  strokeWidth: 10,
+                  color: Adm.navy,
+                  backgroundColor: Adm.tile,
+                ),
+              ),
+              Text('$pct%', style: AdmText.title()),
+            ],
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(child: Text(v.label, style: AdmText.strong())),
+      ],
+    );
+  }
+
+  /// The last days, one column each; the first and last day are named.
+  Widget _columns() {
+    final top = v.values.fold<int>(0, (a, b) => b > a ? b : a);
+    if (v.values.isEmpty || top == 0) {
+      return Text('Nothing yet.', style: AdmText.small());
+    }
+    return Column(
+      children: [
+        SizedBox(
+          height: 96,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final n in v.values)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                    child: Container(
+                      height: 4 + 92 * n / top,
+                      decoration: BoxDecoration(
+                        color: n == 0 ? Adm.tile : Adm.navy,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Text(
+              v.labels.isEmpty ? '' : v.labels.first,
+              style: AdmText.small(),
+            ),
+            const Spacer(),
+            Text(v.labels.isEmpty ? '' : v.labels.last, style: AdmText.small()),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text('Most in a day: $top', style: AdmText.small()),
+        ),
+      ],
     );
   }
 }

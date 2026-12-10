@@ -692,7 +692,8 @@ class AdmTabs extends StatelessWidget {
     required this.onPick,
   });
 
-  /// key, word, count, what the count means
+  /// key, word, count, what the count means. A count below 0 means "not
+  /// known yet" (the list has not loaded): the tab shows no number.
   final List<(String, String, int, AdmTone)> tabs;
   final int selected;
   final ValueChanged<int> onPick;
@@ -719,7 +720,7 @@ class AdmTabs extends StatelessWidget {
       key: ValueKey('tab-$key'),
       selected: on,
       button: true,
-      label: '$word, $count',
+      label: count < 0 ? word : '$word, $count',
       excludeSemantics: true,
       onTap: () => onPick(i),
       child: GestureDetector(
@@ -727,7 +728,7 @@ class AdmTabs extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           constraints: const BoxConstraints(minHeight: 40),
-          padding: const EdgeInsets.fromLTRB(14, 6, 7, 6),
+          padding: EdgeInsets.fromLTRB(14, 6, count < 0 ? 14 : 7, 6),
           decoration: BoxDecoration(
             color: on ? Adm.navy : Adm.surface,
             borderRadius: BorderRadius.circular(99),
@@ -737,17 +738,21 @@ class AdmTabs extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(word, style: AdmText.strong(on ? Colors.white : Adm.ink)),
-              const SizedBox(width: 8),
-              Container(
-                constraints: const BoxConstraints(minWidth: 26),
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: BorderRadius.circular(99),
+              if (count >= 0) const SizedBox(width: 8),
+              if (count >= 0)
+                Container(
+                  constraints: const BoxConstraints(minWidth: 26),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: bg,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text('$count', style: AdmText.label(fg)),
                 ),
-                child: Text('$count', style: AdmText.label(fg)),
-              ),
             ],
           ),
         ),

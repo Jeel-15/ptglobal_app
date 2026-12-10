@@ -20,6 +20,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _Server implements HttpClientAdapter {
   final calls = <(String, String, Object?)>[];
+  Map<String, dynamic> gradesQuery = {};
+  String change = '+50%';
   int submitStatus = 201;
   Map<String, dynamic>? submitErrors;
 
@@ -73,6 +75,24 @@ class _Server implements HttpClientAdapter {
                 },
               }
             : profile;
+      case '/masters/mediums':
+        data = {
+          'results': [
+            {'id': 3, 'text': 'English'},
+            {'id': 4, 'text': 'Gujarati'},
+          ],
+        };
+      case '/masters/grades':
+        gradesQuery = o.queryParameters;
+        data = {
+          'results': [
+            {'id': 21, 'text': 'Class 6'},
+            {'id': 22, 'text': 'Class 7'},
+            {'id': 23, 'text': 'Class 8'},
+          ],
+        };
+      case '/staff/profile/teaching-scope':
+        data = profile;
       case '/staff/dashboard':
         data = {
           'scope_title': 'Teacher overview · Demo School',
@@ -83,7 +103,7 @@ class _Server implements HttpClientAdapter {
               'label': 'Registrations',
               'value': 3,
               'tone': 'cream',
-              'change': '+50%',
+              'change': change,
               'change_label': 'today vs yesterday',
               'down': false,
             },
@@ -107,6 +127,32 @@ class _Server implements HttpClientAdapter {
               'empty': 'Nothing Registrations today.',
             },
           ],
+          'insights': {
+            'pipeline': {
+              'title': 'Campus pipeline',
+              'subtitle': 'Today’s funnel',
+              'labels': ['Registrations', 'Attempts'],
+              'values': [4, 2],
+            },
+            'radial': {
+              'title': 'Cert share',
+              'subtitle': 'Certificates ÷ attempts today',
+              'values': [25],
+              'label': 'Issued',
+            },
+            'donut': {
+              'title': 'Today’s mix',
+              'subtitle': 'Queue totals',
+              'labels': ['Registrations'],
+              'values': [1],
+            },
+            'bars': {
+              'title': 'Registrations · 14 days',
+              'subtitle': 'Campus scope',
+              'labels': ['01 Dec', '02 Dec'],
+              'values': [0, 3],
+            },
+          },
         };
       case '/dashboard':
         data = {
@@ -310,6 +356,84 @@ void main() {
     await done(t);
   });
 
+  testWidgets('a teacher changes the classes taught, as on the website', (
+    t,
+  ) async {
+    final j = {
+      ..._Server.profile,
+      'teaching_scope': {
+        'kind': 'school',
+        'can_edit': true,
+        'grades_required': true,
+        'board_id': 1,
+        'medium_id': 3,
+        'medium_name': 'English',
+        'grade_ids': [21, 22],
+        'grade_labels': ['6', '7'],
+      },
+    };
+    await show(
+      t,
+      EditStaffProfileScreen(profile: StaffProfile.fromJson(j)),
+      teacher,
+    );
+    expect(find.text('Teaching classes'), findsOneWidget);
+    expect(find.text('English'), findsOneWidget);
+    expect(find.text('Class 6, Class 7'), findsOneWidget);
+    // The classes follow the medium: pick the classes again.
+    await t.tap(find.text('Class 6, Class 7'));
+    await _run(t);
+    await t.tap(find.text('Class 8'));
+    await t.tap(find.text('Class 6'));
+    await t.tap(find.text('Done'));
+    await _run(t);
+    expect(find.text('Class 7, Class 8'), findsOneWidget);
+    await t.ensureVisible(find.text('Save'));
+    await t.tap(find.text('Save'));
+    await _run(t);
+    final puts = server.calls.where((x) => x.$1 == 'PUT').toList();
+    // The public class list needs the board the teacher works under.
+    expect(server.gradesQuery['board_id'], 1);
+    expect(server.gradesQuery['medium_id'], 3);
+    // Name and phone were not touched: only the teaching scope is sent.
+    expect(puts.map((x) => x.$2), ['/staff/profile/teaching-scope']);
+    expect(puts.single.$3, {
+      'medium_id': 3,
+      'grade_ids': [22, 23],
+    });
+    await done(t);
+  });
+
+  testWidgets('a role that does not teach sees no teaching block', (t) async {
+    await show(
+      t,
+      EditStaffProfileScreen(profile: StaffProfile.fromJson(_Server.profile)),
+      teacher,
+    );
+    expect(find.text('Teaching classes'), findsNothing);
+    await done(t);
+  });
+
+  testWidgets('a figure that did not change shows a flat arrow, not a climb', (
+    t,
+  ) async {
+    const meera = AuthUser(
+      id: 5,
+      name: 'Meera Teacher',
+      isEducator: true,
+      permissions: {'dashboard.view'},
+    );
+    server.change = '0%';
+    await show(t, const AppGate(), meera);
+    expect(find.byIcon(Icons.trending_flat_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.trending_up_rounded), findsNothing);
+    await done(t);
+    server.change = '+50%';
+    await show(t, const AppGate(), meera);
+    expect(find.byIcon(Icons.trending_up_rounded), findsOneWidget);
+    await done(t);
+  });
+
   testWidgets('the dashboard shows only for a role that has it', (t) async {
     await show(
       t,
@@ -324,6 +448,18 @@ void main() {
     expect(find.text('Teacher overview · Demo School'), findsOneWidget);
     expect(find.text('Registrations'), findsWidgets);
     expect(find.text('Asha Patel', skipOffstage: false), findsOneWidget);
+    // The website's Insights block: the four charts, as numbers.
+    for (final title in [
+      'Insights',
+      'Campus pipeline',
+      'Cert share',
+      'Today’s mix',
+      'Registrations · 14 days',
+    ]) {
+      expect(find.text(title, skipOffstage: false), findsOneWidget);
+    }
+    expect(find.text('25%', skipOffstage: false), findsOneWidget);
+    expect(find.text('Most in a day: 3', skipOffstage: false), findsOneWidget);
     expect(server.calls.any((c) => c.$2 == '/staff/dashboard'), isTrue);
     await done(t);
 

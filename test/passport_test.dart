@@ -94,7 +94,7 @@ void main() {
     for (final t in [
       'Explorer',
       '40 / 100 XP',
-      'Streak 2 day(s). Longest 5.',
+      'Streak 2 days. Longest 5.',
       'Strong (3/4)',
       'rank 7 of 120',
     ]) {

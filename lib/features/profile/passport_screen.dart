@@ -5,6 +5,7 @@ import '../../core/providers.dart';
 import '../../core/feedback.dart';
 import '../../core/theme.dart';
 import 'passport_data.dart';
+import '../../core/util/plural.dart';
 
 /// `GET /passport`: the same data as the website's Passport tab.
 final passportProvider = FutureProvider.autoDispose<Passport>(
@@ -65,7 +66,7 @@ class _Body extends StatelessWidget {
           const SizedBox(height: 4),
           Text(d.progressLabel, style: line),
           Text(
-            'Streak ${d.streak} day(s). '
+            'Streak ${plural(d.streak, 'day')}. '
             'Longest ${d.longest}.',
             style: note,
           ),

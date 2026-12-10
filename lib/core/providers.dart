@@ -26,24 +26,41 @@ final apiProvider = Provider<ApiClient>(
   (ref) => ApiClient(
     readToken: () => ref.read(sessionProvider).token,
     onUnauthorized: () => ref.read(sessionProvider.notifier).expire(),
+    onInactive: (m) => ref.read(sessionProvider.notifier).noteExpiry(m),
+    onForbidden: () => unawaited(
+      ref
+          .read(sessionProvider.notifier)
+          .refreshIfStale(const Duration(seconds: 20)),
+    ),
   ),
 );
 
 // ---------------------------------------------------------------- session
 
 class SessionState {
-  const SessionState({this.token, this.user, this.expired = false});
+  const SessionState({
+    this.token,
+    this.user,
+    this.expired = false,
+    this.expiredReason,
+  });
   final String? token;
   final AuthUser? user;
 
   /// True when a 401 forced the user out (show a gentle "signed out" note).
   final bool expired;
 
+  /// Why, when the server said (e.g. the account was switched off).
+  final String? expiredReason;
+
   bool get signedIn => token != null && user != null;
 }
 
 class SessionNotifier extends Notifier<SessionState> {
   static const _userKey = 'session_user';
+
+  /// True when the last person who signed in here was school or college staff.
+  static const staffDeviceKey = 'staff_device';
 
   @override
   SessionState build() => const SessionState();
@@ -76,11 +93,16 @@ class SessionNotifier extends Notifier<SessionState> {
   /// permissions it was given, so it asks again when it comes back to the
   /// front after a few minutes away (a role changed meanwhile shows at once).
   Future<void> refreshIfStale([
-    Duration after = const Duration(minutes: 3),
+    Duration after = const Duration(minutes: 1),
   ]) async {
     if (!state.signedIn) return;
     if (DateTime.now().difference(_lastCheck) < after) return;
     await _revalidate();
+  }
+
+  /// Asks now (pull to refresh on the menu).
+  Future<void> refreshNow() async {
+    if (state.signedIn) await _revalidate();
   }
 
   /// Silently confirms the token is still valid and refreshes the profile
@@ -109,6 +131,10 @@ class SessionNotifier extends Notifier<SessionState> {
     await ref
         .read(prefsProvider)
         .setString(_userKey, jsonEncode(r.user.toJson()));
+    // Signing out then goes back to the right sign-in (staff: no student intro).
+    await ref
+        .read(prefsProvider)
+        .setBool(SessionNotifier.staffDeviceKey, r.user.isStaff);
   }
 
   Future<void> signOut() async {
@@ -122,18 +148,25 @@ class SessionNotifier extends Notifier<SessionState> {
   /// base URL changes: the old token is meaningless on the new server).
   Future<void> clearLocal() => _clear();
 
+  String? _expiryReason;
+
+  /// The words to show if the next 401 signs the person out.
+  void noteExpiry(String reason) => _expiryReason = reason;
+
   /// 401 from any call.
   Future<void> expire() async {
     if (!state.signedIn) return;
-    await _clear(expired: true);
+    final reason = _expiryReason;
+    _expiryReason = null;
+    await _clear(expired: true, reason: reason);
   }
 
-  Future<void> _clear({bool expired = false}) async {
+  Future<void> _clear({bool expired = false, String? reason}) async {
     await ref.read(tokenStorageProvider).clear();
     await ref.read(prefsProvider).remove(_userKey);
     await ref.read(cacheProvider).clearAll();
     ref.read(cacheProvider).setScope('anon');
-    state = SessionState(expired: expired);
+    state = SessionState(expired: expired, expiredReason: reason);
   }
 }
 

@@ -6,6 +6,7 @@ import '../../../core/ui.dart';
 import '../../../core/widgets.dart';
 import '../../cart/cart_state.dart';
 import '../data/contest_models.dart';
+import '../../../core/util/plural.dart';
 
 ({Color bg, Color fg}) statusColors(String? key) => switch (key) {
   'open' => (bg: Ptg.tintTeal, fg: Ptg.tealDark),
@@ -128,7 +129,7 @@ class ContestCard extends ConsumerWidget {
                       Expanded(
                         child: Text(
                           c.daysLeft != null && c.registrationOpen
-                              ? '${c.daysLeft} days left · ${c.feeLabel ?? ''}'
+                              ? '${plural(c.daysLeft, 'day')} left · ${c.feeLabel ?? ''}'
                               : (c.registerBy ?? c.dateRange ?? ''),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

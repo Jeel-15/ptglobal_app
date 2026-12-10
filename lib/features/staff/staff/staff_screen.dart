@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/network/api_exception.dart';
 import '../../../core/paged.dart';
 import '../ui/admin_theme.dart';
 import '../ui/admin_widgets.dart';
@@ -122,11 +123,14 @@ class _StaffState extends ConsumerState<StaffScreen> {
     if (mounted) unawaited(_paged.reset());
   }
 
+  /// The server refused the list: the role lost access, so no old buttons.
+  bool get _refused => _paged.error?.kind == ApiErrorKind.forbidden;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _paged,
     builder: (context, _) => Scaffold(
-      floatingActionButton: _can.add && _campus != null
+      floatingActionButton: _can.add && _campus != null && !_refused
           ? FloatingActionButton.extended(
               backgroundColor: Adm.navy,
               foregroundColor: Colors.white,

@@ -26,30 +26,35 @@ typedef TokenReader = String? Function();
 ///    are shared (double taps / rebuilds never double the load).
 ///  * Cancel tokens for search-as-you-type.
 class ApiClient {
-  ApiClient({required this.readToken, this.onUnauthorized, Dio? dio})
-    : _dio =
-          dio ??
-          (Dio(
-              BaseOptions(
-                baseUrl: Env.apiBase,
-                connectTimeout: const Duration(seconds: 12),
-                sendTimeout: const Duration(seconds: 30),
-                receiveTimeout: const Duration(seconds: 25),
-                headers: {
-                  'Accept': 'application/json',
-                  // ngrok free tunnels otherwise answer with an HTML warning page.
-                  if (Env.devTools) 'ngrok-skip-browser-warning': 'true',
-                },
-                validateStatus: (_) => true, // every status is mapped below
-              ),
-            )
-            ..httpClientAdapter = IOHttpClientAdapter(
-              // Pooled connections are dropped after 4 seconds idle. A server that
-              // restarted, or a phone that changed network, would otherwise leave
-              // dead connections that each fail one request before being replaced.
-              createHttpClient: () =>
-                  HttpClient()..idleTimeout = const Duration(seconds: 4),
-            ));
+  ApiClient({
+    required this.readToken,
+    this.onUnauthorized,
+    this.onForbidden,
+    this.onInactive,
+    Dio? dio,
+  }) : _dio =
+           dio ??
+           (Dio(
+               BaseOptions(
+                 baseUrl: Env.apiBase,
+                 connectTimeout: const Duration(seconds: 12),
+                 sendTimeout: const Duration(seconds: 30),
+                 receiveTimeout: const Duration(seconds: 25),
+                 headers: {
+                   'Accept': 'application/json',
+                   // ngrok free tunnels otherwise answer with an HTML warning page.
+                   if (Env.devTools) 'ngrok-skip-browser-warning': 'true',
+                 },
+                 validateStatus: (_) => true, // every status is mapped below
+               ),
+             )
+             ..httpClientAdapter = IOHttpClientAdapter(
+               // Pooled connections are dropped after 4 seconds idle. A server that
+               // restarted, or a phone that changed network, would otherwise leave
+               // dead connections that each fail one request before being replaced.
+               createHttpClient: () =>
+                   HttpClient()..idleTimeout = const Duration(seconds: 4),
+             ));
 
   final Dio _dio;
 
@@ -57,6 +62,14 @@ class ApiClient {
   void setBaseUrl(String url) => _dio.options.baseUrl = url;
   final TokenReader readToken;
   final void Function()? onUnauthorized;
+
+  /// 403 on a signed-in call: the person's role may have changed on the
+  /// website, so the session asks the server for the permissions again.
+  final void Function()? onForbidden;
+
+  /// 401 with code `inactive`: the account was switched off after sign-in.
+  /// Called with the server's words, just before [onUnauthorized].
+  final void Function(String message)? onInactive;
   final Map<String, Future<ApiEnvelope>> _inflight = {};
 
   static const _publicPaths = ['/auth/login', '/auth/otp/', '/auth/forgot'];
@@ -266,12 +279,15 @@ class ApiClient {
         asStr(body['message']) ??
         (errs.isNotEmpty ? errs.values.first.first : 'Request failed');
     if (status == 401 && !_publicPaths.any(path.startsWith)) {
+      if (asStr(body['code']) == 'inactive') onInactive?.call(msg);
       onUnauthorized?.call();
     }
     // The website logs the person out when their campus is rejected or
     // suspended after sign-in; a token has no session, so the app does it.
     if (status == 403 && asStr(body['code']) == 'campus_blocked') {
       onUnauthorized?.call();
+    } else if (status == 403 && !_publicPaths.any(path.startsWith)) {
+      onForbidden?.call();
     }
     throw ApiException(
       kind: switch (status) {

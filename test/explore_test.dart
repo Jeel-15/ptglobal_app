@@ -136,20 +136,6 @@ Future<void> _run(WidgetTester tester) async {
   }
 }
 
-Future<void> _scrollThrough(WidgetTester tester, List<String> expected) async {
-  final found = <String>{};
-  final list = find.byType(Scrollable).first;
-  for (var i = 0; i < 24; i++) {
-    for (final t in expected) {
-      if (find.text(t).evaluate().isNotEmpty) found.add(t);
-    }
-    await tester.drag(list, const Offset(0, -240));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(tester.takeException(), isNull);
-  }
-  expect(found, expected.toSet());
-}
-
 Future<void> _done(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
   for (var i = 0; i < 60; i++) {
@@ -158,28 +144,45 @@ Future<void> _done(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('every section, on a small phone with large text', (
+  testWidgets('every room opens, on a small phone with large text', (
     tester,
   ) async {
     await _show(tester, _Server());
-    // The featured contest is one the student has not joined yet.
-    expect(find.textContaining('number 2'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget); // cart badge
-    await _scrollThrough(tester, [
-      'Contests for you',
+    // The cart badge and every room in the switcher.
+    expect(find.text('2'), findsOneWidget);
+    for (final r in [
+      'Contests',
       'Events',
-      'Test yourself',
-      'Art by students',
+      'Practice',
+      'Art',
       'Books',
-      'Educator Speaks',
-    ]);
+      'Reads',
+    ]) {
+      expect(find.text(r, skipOffstage: false), findsOneWidget, reason: r);
+    }
+    // The first contest the student has not joined is in the middle.
+    expect(find.textContaining('number 2', skipOffstage: false), findsWidgets);
+    for (final r in [
+      'Events',
+      'Practice',
+      'Art',
+      'Books',
+      'Reads',
+      'Contests',
+    ]) {
+      await tester.ensureVisible(find.text(r, skipOffstage: false));
+      await tester.tap(find.text(r));
+      await _run(tester);
+      expect(tester.takeException(), isNull, reason: r);
+    }
     await _done(tester);
   });
 
-  testWidgets('sections the server does not have stay hidden', (tester) async {
+  testWidgets('rooms the server does not have stay hidden', (tester) async {
     await _show(tester, _Server(full: false));
-    await _scrollThrough(tester, ['Contests for you']);
-    for (final t in ['Events', 'Books', 'Test yourself', 'Educator Speaks']) {
+    // Only contests: no room picker, just the stage.
+    expect(find.text('Explore'.toUpperCase()), findsOneWidget);
+    for (final t in ['Events', 'Books', 'Practice', 'Reads', 'Art']) {
       expect(find.text(t), findsNothing);
     }
     await _done(tester);

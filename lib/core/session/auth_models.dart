@@ -50,6 +50,9 @@ class AuthUser {
   /// Not a student: works for a school or college, or is a juror.
   bool get isStaff => !isStudent && !isParent;
 
+  /// A juror: scores the upload-contest entries given to them.
+  bool get isJuror => can('contest.jury_view') && can('contest.score');
+
   String get firstName => name.trim().split(RegExp(r'\s+')).first;
 
   String get initials {

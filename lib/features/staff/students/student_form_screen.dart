@@ -179,7 +179,7 @@ class _FormState extends ConsumerState<_Form> {
     bool search = false,
     bool other = false,
   }) async {
-    FocusScope.of(context).unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     final o = await showModalBottomSheet<Opt>(
       context: context,
       isScrollControlled: true,

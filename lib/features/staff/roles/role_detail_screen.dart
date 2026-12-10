@@ -100,7 +100,7 @@ class _RoleDetailState extends ConsumerState<RoleDetailScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 16),
-              if (r.can.assign || r.can.edit) AdmReveal(child: _actions(r)),
+              AdmReveal(child: _actions(r)),
               const AdmHeading('About this role'),
               AdmReveal(
                 order: 1,
@@ -162,12 +162,13 @@ class _RoleDetailState extends ConsumerState<RoleDetailScreen> {
           label: 'Permissions',
           onTap: _busy ? null : () => _go(RolePermissionsScreen(id: r.id)),
         ),
-      if (r.can.edit)
-        AdmAction(
-          icon: Icons.list_alt_rounded,
-          label: 'Form fields',
-          onTap: _busy ? null : () => _go(RoleFieldsScreen(id: r.id)),
-        ),
+      // Anyone who can open the role can read its form fields; the screen
+      // itself shows them without Save when the role may not edit.
+      AdmAction(
+        icon: Icons.list_alt_rounded,
+        label: 'Form fields',
+        onTap: _busy ? null : () => _go(RoleFieldsScreen(id: r.id)),
+      ),
     ];
     return AdmPanel(
       padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),

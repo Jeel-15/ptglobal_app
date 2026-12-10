@@ -26,6 +26,7 @@ class _Server implements HttpClientAdapter {
   bool canApprove = true;
   bool canDelete = false;
   bool canCreate = false;
+  bool broken = false;
   Map<String, dynamic>? saveErrors;
   String approval = 'pending';
 
@@ -82,6 +83,9 @@ class _Server implements HttpClientAdapter {
     Object data = <String, dynamic>{};
     Map<String, dynamic>? errors;
     switch (o.path) {
+      case '/console/students' when broken:
+        status = 500;
+        message = 'boom';
       case '/console/students':
         final tab = o.queryParameters['approval_tab'];
         final search = '${o.queryParameters['search'] ?? ''}';
@@ -380,6 +384,22 @@ void main() {
     await done(t);
   });
 
+  testWidgets(
+    'an approved student has no Approve button, a rejected one no Reject',
+    (t) async {
+      server.approval = 'approved';
+      await show(t, const StudentDetailScreen(id: 7), principal);
+      expect(find.text('Approve'), findsNothing);
+      expect(find.text('Reject'), findsOneWidget);
+      await done(t);
+      server.approval = 'rejected';
+      await show(t, const StudentDetailScreen(id: 7), principal);
+      expect(find.text('Approve'), findsOneWidget);
+      expect(find.text('Reject'), findsNothing);
+      await done(t);
+    },
+  );
+
   testWidgets('without the permission there are no approve / reject buttons', (
     t,
   ) async {
@@ -403,11 +423,65 @@ void main() {
     expect(server.calls.where((c) => c.$2.endsWith('/approve')), isEmpty);
 
     await t.enterText(find.byType(TextField).last, 'Documents checked');
+    await _run(t, 100);
+    expect(
+      find.text('Enter a reason.'),
+      findsNothing,
+      reason: 'the message goes when typing starts',
+    );
     await t.tap(find.text('Approve').last);
     await _run(t);
     final post = server.calls.firstWhere((c) => c.$2.endsWith('/approve'));
     expect(post.$3, {'reason': 'Documents checked'});
     expect(find.text('Student approved.'), findsOneWidget);
+    await done(t);
+  });
+
+  testWidgets('the Track filter shows only to a person with both tracks', (
+    t,
+  ) async {
+    const schoolOnly = AuthUser(
+      id: 6,
+      name: 'S',
+      permissions: {'student.view'},
+      schoolIds: [1],
+    );
+    await show(t, const StudentsScreen(), schoolOnly);
+    await t.tap(find.byTooltip('Filters'));
+    await _run(t, 500);
+    expect(find.text('OTP'), findsOneWidget);
+    expect(find.text('Track'), findsNothing);
+    await done(t);
+    await show(t, const StudentsScreen(), principal);
+    await t.tap(find.byTooltip('Filters'));
+    await _run(t, 500);
+    expect(find.text('Track'), findsOneWidget);
+    await done(t);
+  });
+
+  testWidgets('with one campus the rows do not repeat its name', (t) async {
+    const one = AuthUser(
+      id: 6,
+      name: 'S',
+      permissions: {'student.view'},
+      schoolIds: [1],
+    );
+    await show(t, const StudentsScreen(), one);
+    expect(find.textContaining('Demo School'), findsNothing);
+    expect(find.textContaining('School · Website'), findsWidgets);
+    await done(t);
+    await show(t, const StudentsScreen(), principal);
+    expect(find.textContaining('Demo School'), findsWidgets);
+    await done(t);
+  });
+
+  testWidgets('a list that could not load shows no made-up counts', (t) async {
+    server.broken = true;
+    await show(t, const StudentsScreen(), principal);
+    expect(find.text('Could not load'), findsOneWidget);
+    expect(find.text('Loading…'), findsNothing);
+    // The tabs have words only: no "0" pretending to be a count.
+    expect(find.text('0'), findsNothing);
     await done(t);
   });
 

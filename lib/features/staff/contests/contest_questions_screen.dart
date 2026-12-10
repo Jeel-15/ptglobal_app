@@ -9,7 +9,9 @@ import '../../../core/paged.dart';
 import '../../../core/util/json.dart';
 import '../ui/admin_theme.dart';
 import '../ui/admin_widgets.dart';
+import 'contest_bank_filter.dart';
 import 'contests_data.dart';
+import '../../../core/util/plural.dart';
 
 /// The Questions page of a quiz contest: pick a level, see its settings and
 /// questions, add from the question bank and remove, as on the website.
@@ -500,6 +502,7 @@ class _BankState extends ConsumerState<_BankScreen> {
   late final Paged<Map<String, dynamic>> _paged;
   final _search = TextEditingController();
   final _picked = <int>{};
+  BankFilters _filters = {};
   Timer? _typing;
   String _q = '';
   bool _busy = false;
@@ -509,9 +512,13 @@ class _BankState extends ConsumerState<_BankScreen> {
   void initState() {
     super.initState();
     _paged = Paged<Map<String, dynamic>>(
-      (page) => ref
-          .read(contestsRepoProvider)
-          .bankQuestions(widget.id, widget.level, _q, '', page),
+      (page) => ref.read(contestsRepoProvider).bankQuestions(
+        widget.id,
+        widget.level,
+        _q,
+        {for (final e in _filters.entries) e.key: e.value.value},
+        page,
+      ),
     )..reset();
   }
 
@@ -532,6 +539,17 @@ class _BankState extends ConsumerState<_BankScreen> {
         _paged.reset();
       }
     });
+  }
+
+  Future<void> _filter() async {
+    final f = await showModalBottomSheet<BankFilters>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => BankFilterSheet(contestId: widget.id, current: _filters),
+    );
+    if (f == null || !mounted) return;
+    setState(() => _filters = {...f});
+    await _paged.reset();
   }
 
   Future<void> _attach() async {
@@ -576,6 +594,19 @@ class _BankState extends ConsumerState<_BankScreen> {
             AdmHero(
               title: 'Question bank',
               subtitle: 'Published questions not yet in this level',
+              actions: [
+                IconButton(
+                  tooltip: _filters.isEmpty
+                      ? 'Filter'
+                      : 'Filter (${_filters.length})',
+                  icon: Badge(
+                    isLabelVisible: _filters.isNotEmpty,
+                    label: Text('${_filters.length}'),
+                    child: const Icon(Icons.filter_list_rounded),
+                  ),
+                  onPressed: _filter,
+                ),
+              ],
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                 child: TextField(
@@ -626,7 +657,7 @@ class _BankState extends ConsumerState<_BankScreen> {
                                           asStr(q['code']),
                                           asStr(q['type']),
                                           asStr(q['scope']),
-                                          '${q['marks']} marks',
+                                          plural(q['marks'], 'mark'),
                                         ]
                                         .where(
                                           (v) =>

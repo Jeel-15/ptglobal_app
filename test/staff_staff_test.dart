@@ -26,6 +26,7 @@ class _Server implements HttpClientAdapter {
   bool canAdd = false;
   bool canEdit = false;
   bool canAssign = false;
+  bool refuse = false;
   Object? lastBody;
   Map<String, dynamic>? saveErrors;
 
@@ -65,6 +66,9 @@ class _Server implements HttpClientAdapter {
           message = 'Staff member added.';
           data = {'id': 20, 'type': 'school'};
         }
+      case '/console/staff' when refuse:
+        status = 403;
+        message = 'You do not have access to this.';
       case '/console/staff':
         final chosen = o.queryParameters['school_id'];
         final search = '${o.queryParameters['search'] ?? ''}'.toLowerCase();
@@ -320,6 +324,21 @@ void main() {
     await done(t);
   });
 
+  testWidgets('a role that lost access sees why, and no old Add button', (
+    t,
+  ) async {
+    server = _Server()..canAdd = true;
+    await show(t, const StaffScreen(), principal);
+    expect(find.text('Add staff'), findsOneWidget);
+    server.refuse = true; // the role was changed on the website
+    await t.drag(find.text('Meera Teacher'), const Offset(0, 400));
+    await _run(t);
+    expect(find.text('Your access has changed'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+    expect(find.text('Add staff'), findsNothing);
+    await done(t);
+  });
+
   testWidgets('search goes to the server', (t) async {
     server = _Server();
     await show(t, const StaffScreen(), principal);
@@ -412,6 +431,28 @@ void main() {
     await t.tap(find.text('Add staff member'));
     await _run(t);
     expect(find.text('The email has already been taken.'), findsWidgets);
+    await done(t);
+  });
+
+  testWidgets('the error calls the field by its label (Mobile, not phone)', (
+    t,
+  ) async {
+    server = _Server()
+      ..canAdd = true
+      ..saveErrors = {
+        'phone': ['The phone field is required.'],
+      };
+    await show(t, const StaffScreen(), principal);
+    await t.tap(find.text('Add staff'));
+    await _run(t);
+    await t.tap(find.byType(AdmSelect).first);
+    await _run(t, 600);
+    await t.tap(find.text('Clerk (custom)'));
+    await _run(t);
+    await t.tap(find.text('Add staff member'));
+    await _run(t);
+    expect(find.text('The Mobile field is required.'), findsWidgets);
+    expect(find.text('The phone field is required.'), findsNothing);
     await done(t);
   });
 

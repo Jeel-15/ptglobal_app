@@ -318,7 +318,6 @@ class _BodyState extends ConsumerState<_Body> {
                               style: AdmText.small(),
                             ),
                           ),
-                        _input('name', 'Name', caps: TextCapitalization.words),
                         AdmPanel(
                           divided: true,
                           children: [
@@ -348,6 +347,7 @@ class _BodyState extends ConsumerState<_Body> {
                           ],
                         ),
                         const SizedBox(height: 16),
+                        _input('name', 'Name', caps: TextCapitalization.words),
                         if (p.isSchool) ...[
                           _input('udise_code', 'UDISE'),
                           _input('affiliation_no', 'Affiliation number'),

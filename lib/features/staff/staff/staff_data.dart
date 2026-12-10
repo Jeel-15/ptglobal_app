@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/util/class_label.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/paged.dart';
 import '../../../core/providers.dart';
@@ -75,7 +76,10 @@ class StaffRow {
     avatarUrl: asStr(j['avatar_url']),
     role: asStr(j['role']) ?? '',
     designation: asStr(j['designation']),
-    teaching: asStr(j['teaching']) ?? '',
+    // Classes are named by number on the website; semesters are left alone.
+    teaching: (asStr(j['type']) ?? 'school') == 'college'
+        ? (asStr(j['teaching']) ?? '')
+        : classLabels(asStr(j['teaching']) ?? ''),
     campus: asStr(j['campus']) ?? '',
     active: asBool(j['active']),
     isOwner: asBool(j['is_owner']),
@@ -269,7 +273,7 @@ class StaffFormData {
       medium: _pick(t['medium']),
       grades: [
         for (final g in asMapList(t['grades']))
-          (id: asInt(g['id']) ?? 0, text: asStr(g['text']) ?? ''),
+          (id: asInt(g['id']) ?? 0, text: classLabel(asStr(g['text']) ?? '')),
       ],
       degreeLevel: _pick(t['degree_level']),
       degree: _pick(t['degree']),

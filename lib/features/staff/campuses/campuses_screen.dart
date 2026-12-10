@@ -76,7 +76,9 @@ class _CampusesState extends ConsumerState<CampusesScreen> {
 
   Widget _header() => AdmHero(
     title: _title,
-    subtitle: _paged.extra.isEmpty ? 'Loading…' : '${_counts.all} in total',
+    subtitle: _paged.extra.isEmpty
+        ? (_paged.error != null ? 'Could not load' : 'Loading…')
+        : '${_counts.all} in total',
     child: Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: TextField(
@@ -127,7 +129,12 @@ class _CampusesState extends ConsumerState<CampusesScreen> {
               child: AdmTabs(
                 tabs: [
                   for (var i = 0; i < _tabs.length; i++)
-                    (_tabs[i], _labels[i], counts.of(_tabs[i]), tones[i]),
+                    (
+                      _tabs[i],
+                      _labels[i],
+                      _paged.extra.isEmpty ? -1 : counts.of(_tabs[i]),
+                      tones[i],
+                    ),
                 ],
                 selected: _tabs.indexOf(_f.tab),
                 onPick: (i) => _apply(_f.copy(tab: _tabs[i])),

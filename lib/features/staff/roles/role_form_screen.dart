@@ -74,6 +74,7 @@ class _RoleFormState extends ConsumerState<RoleFormScreen> {
       return;
     }
     if (!mounted) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     final picked = await showModalBottomSheet<ParentRole>(
       context: context,
       isScrollControlled: true,
@@ -201,56 +202,79 @@ class _RoleFormState extends ConsumerState<RoleFormScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               children: [
-                AdmInput(
-                  label: 'Role name',
-                  controller: _name,
-                  enabled: !_locked,
-                  errorText: _err('name'),
-                  capitalization: TextCapitalization.words,
-                  onChanged: (_) => _changed(),
-                ),
-                const SizedBox(height: 14),
-                AdmInput(
-                  label: 'Description (optional)',
-                  controller: _about,
-                  lines: 3,
-                  errorText: _err('description'),
-                  capitalization: TextCapitalization.sentences,
-                  action: TextInputAction.newline,
-                  onChanged: (_) => _changed(),
-                ),
-                if (!_locked) ...[
+                _panel('Role', Icons.badge_rounded, [
+                  AdmInput(
+                    label: 'Role name',
+                    controller: _name,
+                    enabled: !_locked,
+                    errorText: _err('name'),
+                    capitalization: TextCapitalization.words,
+                    onChanged: (_) => _changed(),
+                  ),
                   const SizedBox(height: 14),
-                  AdmSelect(
-                    label: 'Under which role',
-                    value:
-                        _parent?.name ??
-                        (_editing
-                            ? (widget.role!.parent ?? 'Default')
-                            : 'Default'),
-                    errorText: _err('parent_id'),
-                    onTap: _pickParent,
+                  AdmInput(
+                    label: 'Description (optional)',
+                    controller: _about,
+                    lines: 3,
+                    errorText: _err('description'),
+                    capitalization: TextCapitalization.sentences,
+                    action: TextInputAction.newline,
+                    onChanged: (_) => _changed(),
                   ),
-                  const SizedBox(height: 6),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text('Active', style: AdmText.body()),
-                    subtitle: Text(
-                      'An inactive role cannot be given to new staff.',
-                      style: AdmText.small(),
+                  const SizedBox(height: 14),
+                ]),
+                if (!_locked)
+                  _panel('Placement', Icons.account_tree_rounded, [
+                    AdmSelect(
+                      label: 'Under which role',
+                      value:
+                          _parent?.name ??
+                          (_editing
+                              ? (widget.role!.parent ??
+                                    'Campus admin (default)')
+                              : 'Campus admin (default)'),
+                      errorText: _err('parent_id'),
+                      onTap: _pickParent,
                     ),
-                    value: _active,
-                    onChanged: (v) {
-                      _active = v;
-                      _changed();
-                    },
-                  ),
-                ],
+                    const SizedBox(height: 6),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('Active', style: AdmText.body()),
+                      subtitle: Text(
+                        'An inactive role cannot be given to new staff.',
+                        style: AdmText.small(),
+                      ),
+                      value: _active,
+                      onChanged: (v) {
+                        _active = v;
+                        _changed();
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                  ]),
               ],
             ),
           ),
         ],
       ),
+    ),
+  );
+
+  Widget _panel(String title, IconData icon, List<Widget> children) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: AdmPanel(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+      children: [
+        Row(
+          children: [
+            AdmIconTile(icon, size: 38),
+            const SizedBox(width: 10),
+            Semantics(header: true, child: Text(title, style: AdmText.title())),
+          ],
+        ),
+        const SizedBox(height: 16),
+        ...children,
+      ],
     ),
   );
 }

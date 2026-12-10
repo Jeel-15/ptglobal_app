@@ -170,7 +170,7 @@ class _StaffProfileState extends ConsumerState<StaffProfileTab> {
                   AdmPanel(
                     divided: true,
                     children: [
-                      for (final (icon, label, path) in HelpSection.links)
+                      for (final (icon, label, path) in HelpSection.staffLinks)
                         AdmRow(
                           icon: icon,
                           title: label,

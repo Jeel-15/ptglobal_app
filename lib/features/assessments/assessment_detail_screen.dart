@@ -13,6 +13,7 @@ import 'assessment_data.dart';
 import 'assessment_models.dart';
 import 'assessment_result_screen.dart';
 import 'assessment_widgets.dart';
+import '../../core/util/plural.dart';
 
 /// The website's assessment page: instructions, reading materials, effective
 /// score, past attempts and Start / Resume / Try again.
@@ -174,7 +175,7 @@ class _DetailState extends ConsumerState<AssessmentDetailScreen> {
                 '${trimNum(effective.score)} / '
                 '${trimNum(effective.maxScore)} '
                 '(${trimNum(effective.percent)}%) · '
-                '${effective.attempts} attempt(s)',
+                '${plural(effective.attempts, 'attempt')}',
                 style: text,
               ),
             ],

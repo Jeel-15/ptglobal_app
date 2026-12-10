@@ -233,7 +233,12 @@ void main() {
     expect(find.text('Permissions'), findsWidgets);
     expect(find.byTooltip('Edit role'), findsNothing);
     expect(find.byTooltip('More'), findsNothing);
-    expect(find.text('Form fields'), findsNothing);
+    // The fields can be read, but there is no way to change them.
+    await t.tap(find.text('Form fields'));
+    await _run(t);
+    expect(find.text('Employee code'), findsOneWidget);
+    expect(find.text('Save fields'), findsNothing);
+    expect(find.text('Add field'), findsNothing);
     await done(t);
   });
 

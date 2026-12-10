@@ -150,7 +150,7 @@ class _FormState extends ConsumerState<_Form> {
     Map<String, dynamic> query, {
     bool other = false,
   }) async {
-    FocusScope.of(context).unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     final o = await showModalBottomSheet<Opt>(
       context: context,
       isScrollControlled: true,

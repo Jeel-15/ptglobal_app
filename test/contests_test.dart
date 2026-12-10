@@ -480,6 +480,28 @@ class _Server implements HttpClientAdapter {
           {'option_text': '4', 'is_correct': true},
         ],
       };
+    } else if (o.path == '/console/contests/1/questions/filter-options') {
+      data = {
+        'types': [
+          {'id': 'mcq', 'name': 'MCQ'},
+          {'id': 'essay', 'name': 'Essay'},
+        ],
+        'tracks': [
+          {'id': 'school', 'name': 'School'},
+          {'id': 'college', 'name': 'College'},
+        ],
+        'countries': [
+          {'id': 1, 'name': 'India'},
+        ],
+        'boards': o.queryParameters['country_id'] == null
+            ? <Object>[]
+            : [
+                {'id': 9, 'name': 'CBSE'},
+              ],
+        'bloom_levels': [
+          {'id': 2, 'name': 'Apply'},
+        ],
+      };
     } else if (o.path == '/console/contests/1/questions/bank') {
       data = {
         'questions': [
@@ -584,8 +606,12 @@ void main() {
   const user = AuthUser(id: 1, name: 'A', permissions: {'contest.view'});
 
   test('Contests show only for contest.view', () {
-    expect(modulesFor(const AuthUser(id: 1, name: 'T')), isEmpty);
-    expect(modulesFor(user).map((m) => m.id), ['Contests']);
+    expect(permittedModules(const AuthUser(id: 1, name: 'T')), isEmpty);
+    expect(permittedModules(user).map((m) => m.id), [
+      'Contests',
+      'Contest FAQ',
+      'Art inquiries',
+    ]);
   });
 
   testWidgets('the list shows the tabs and opens a contest', (t) async {
@@ -945,6 +971,58 @@ void main() {
     final b = server.lastBody as Map;
     expect(b['quiz_level_id'], 4);
     expect(b['question_ids'], [8]);
+    await done(t);
+  });
+
+  testWidgets('questions: the bank filters like the website', (t) async {
+    server = _Server();
+    await show(
+      t,
+      const ContestQuestionsScreen(id: 1, name: 'Alpha Quiz'),
+      user,
+    );
+    await t.tap(find.text('Add from question bank'));
+    await _run(t);
+    await t.tap(find.byTooltip('Filter'));
+    await _run(t);
+    // Board waits for a country, as on the website.
+    await t.tap(
+      find.descendant(
+        of: find.widgetWithText(AdmSelect, 'Question type'),
+        matching: find.byType(InkWell),
+      ),
+    );
+    await _run(t, 300);
+    await t.tap(find.text('Essay'));
+    await _run(t);
+    await t.tap(
+      find.descendant(
+        of: find.widgetWithText(AdmSelect, 'Country'),
+        matching: find.byType(InkWell),
+      ),
+    );
+    await _run(t, 300);
+    await t.tap(find.text('India'));
+    await _run(t);
+    await t.tap(
+      find.descendant(
+        of: find.widgetWithText(AdmSelect, 'Board'),
+        matching: find.byType(InkWell),
+      ),
+    );
+    await _run(t, 300);
+    await t.tap(find.text('CBSE'));
+    await _run(t);
+    await t.tap(find.text('Show questions'));
+    await _run(t);
+    final bank = server.calls.where(
+      (c) => c.$2 == '/console/contests/1/questions/bank',
+    );
+    final q = bank.last.$3;
+    expect(q['type'], 'essay');
+    expect(q['country_id'], 1);
+    expect(q['board_id'], 9);
+    expect(find.byTooltip('Filter (3)'), findsOneWidget);
     await done(t);
   });
 

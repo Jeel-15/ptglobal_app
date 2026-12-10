@@ -386,7 +386,7 @@ class ContestsRepository {
     int id,
     int level,
     String search,
-    String type,
+    Map<String, dynamic> filters,
     int page,
   ) async {
     final r = await _api.get(
@@ -394,7 +394,7 @@ class ContestsRepository {
       query: {
         'quiz_level_id': level,
         if (search.trim().isNotEmpty) 'search': search.trim(),
-        if (type.isNotEmpty) 'type': type,
+        ...filters,
         'page': page,
         'per_page': 25,
       },
@@ -405,6 +405,15 @@ class ContestsRepository {
       {'total': asInt((r.meta ?? const {})['total']) ?? 0},
     );
   }
+
+  /// The bank's filter lists; each follows what is chosen above it.
+  Future<Map<String, dynamic>> bankFilterOptions(
+    int id,
+    Map<String, dynamic> chosen,
+  ) async => (await _api.get(
+    '/console/contests/$id/questions/filter-options',
+    query: chosen,
+  )).data;
 
   Future<String> attachQuestions(int id, int level, List<int> ids) async =>
       (await _api.post(
@@ -423,6 +432,97 @@ class ContestsRepository {
     Map<String, dynamic> body,
   ) async => (await _api.put(
     '/console/contests/$id/questions/levels/$level/settings',
+    body: body,
+  )).message;
+
+  // ---- Jury of an upload contest ----
+  /// The juror's own contests with how many entries are theirs / scored.
+  Future<Map<String, dynamic>> juryDesk() async =>
+      (await _api.get('/console/jury/desk')).data;
+
+  String _jury(int id, [String rest = '']) => '/console/contests/$id/jury$rest';
+
+  Future<Map<String, dynamic>> juryOverview(int id) async =>
+      (await _api.get(_jury(id))).data;
+
+  Future<String> saveJuryMode(int id, String mode) async =>
+      (await _api.post(_jury(id, '/mode'), body: {'jury_mode': mode})).message;
+
+  Future<String> saveRubric(int id, List<Map<String, dynamic>> rows) async =>
+      (await _api.put(_jury(id, '/rubric'), body: {'rubric': rows})).message;
+
+  Future<List<Map<String, dynamic>>> juryPool(int id) async =>
+      asMapList((await _api.get(_jury(id, '/pool'))).data['members']);
+
+  Future<List<Map<String, dynamic>>> eligibleJurors(int id, String q) async =>
+      asMapList(
+        (await _api.get(
+          _jury(id, '/eligible'),
+          query: {if (q.isNotEmpty) 'q': q},
+        )).data['jurors'],
+      );
+
+  Future<String> addJuror(int id, int userId) async =>
+      (await _api.post(_jury(id, '/pool'), body: {'user_id': userId})).message;
+
+  Future<PageResult<Map<String, dynamic>>> juryEntries(
+    int id,
+    String status,
+    bool mine,
+    int page,
+  ) async {
+    final r = await _api.get(
+      _jury(id, '/entries'),
+      query: {
+        'page': page,
+        if (status.isNotEmpty) 'status': status,
+        if (mine) 'mine': 1,
+      },
+    );
+    return PageResult(
+      asMapList(r.data['entries']),
+      asInt((r.meta ?? const {})['last_page']) ?? 1,
+      {'pool': asMapList(r.data['pool'])},
+    );
+  }
+
+  Future<String> assignJuror(int id, Map<String, dynamic> body) async =>
+      (await _api.post(_jury(id, '/assign'), body: body)).message;
+
+  Future<List<Map<String, dynamic>>> juryModeration(int id) async =>
+      asMapList((await _api.get(_jury(id, '/moderation'))).data['items']);
+
+  Future<String> resolveModeration(int id, int itemId, String action) async =>
+      (await _api.post(
+        _jury(id, '/moderation/resolve'),
+        body: {'id': itemId, 'action': action},
+      )).message;
+
+  Future<String> suspendStudent(
+    int id,
+    int student,
+    bool suspend,
+    String reason,
+  ) async => (await _api.post(
+    _jury(id, '/students/$student/suspend'),
+    body: {'suspend': suspend, 'reason': reason},
+  )).message;
+
+  Future<Map<String, dynamic>> juryResults(int id) async =>
+      (await _api.get(_jury(id, '/results'))).data;
+
+  Future<String> publishJury(int id) async =>
+      (await _api.post(_jury(id, '/publish'))).message;
+
+  Future<Map<String, dynamic>> scoreSheet(int id, int submission) async =>
+      (await _api.get(_jury(id, '/entries/$submission/score'))).data;
+
+  Future<String> saveScore(
+    int id,
+    int submission,
+    Map<String, dynamic> body,
+  ) async => (await _api.post(
+    _jury(id, '/entries/$submission/score'),
     body: body,
   )).message;
 
@@ -481,6 +581,41 @@ final contestSubmissionProvider = FutureProvider.autoDispose
 final contestCeremonyProvider = FutureProvider.autoDispose
     .family<Map<String, dynamic>, int>(
       (ref, id) => ref.watch(contestsRepoProvider).ceremony(id),
+      retry: (_, _) => null,
+    );
+
+final contestJuryProvider = FutureProvider.autoDispose
+    .family<Map<String, dynamic>, int>(
+      (ref, id) => ref.watch(contestsRepoProvider).juryOverview(id),
+      retry: (_, _) => null,
+    );
+
+final juryDeskProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
+  (ref) => ref.watch(contestsRepoProvider).juryDesk(),
+  retry: (_, _) => null,
+);
+
+final contestScoreSheetProvider = FutureProvider.autoDispose
+    .family<Map<String, dynamic>, (int, int)>(
+      (ref, k) => ref.watch(contestsRepoProvider).scoreSheet(k.$1, k.$2),
+      retry: (_, _) => null,
+    );
+
+final contestJuryResultsProvider = FutureProvider.autoDispose
+    .family<Map<String, dynamic>, int>(
+      (ref, id) => ref.watch(contestsRepoProvider).juryResults(id),
+      retry: (_, _) => null,
+    );
+
+final contestJuryPoolProvider = FutureProvider.autoDispose
+    .family<List<Map<String, dynamic>>, int>(
+      (ref, id) => ref.watch(contestsRepoProvider).juryPool(id),
+      retry: (_, _) => null,
+    );
+
+final contestJuryModerationProvider = FutureProvider.autoDispose
+    .family<List<Map<String, dynamic>>, int>(
+      (ref, id) => ref.watch(contestsRepoProvider).juryModeration(id),
       retry: (_, _) => null,
     );
 

@@ -253,7 +253,16 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Your contests, ranks and certificates are waiting.',
+                            // A phone that last signed in a school or college
+                            // person is not told about contests and ranks.
+                            ref
+                                        .read(prefsProvider)
+                                        .getBool(
+                                          SessionNotifier.staffDeviceKey,
+                                        ) ==
+                                    true
+                                ? 'Sign in to your campus console.'
+                                : 'Your contests, ranks and certificates are waiting.',
                             textAlign: TextAlign.center,
                             style: PtgText.body(
                               15.5,

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers.dart';
 import '../../core/widgets.dart';
 import 'console_modules.dart';
+import 'jury/jury_desk_tab.dart';
 import 'manage_tab.dart';
 import 'staff_home_tab.dart';
 import 'staff_profile_tab.dart';
@@ -54,6 +55,13 @@ class _StaffShellState extends ConsumerState<StaffShell> {
         'Dashboard',
         const StaffHomeTab(),
       ),
+      if (ref.watch(sessionProvider.select((s) => s.user?.isJuror ?? false)))
+        (
+          Icons.gavel_outlined,
+          Icons.gavel_rounded,
+          'Jury',
+          const JuryDeskTab(),
+        ),
       if (hasModules)
         (
           Icons.widgets_outlined,

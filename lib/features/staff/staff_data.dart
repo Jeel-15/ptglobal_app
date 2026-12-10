@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/util/class_label.dart';
 import '../../core/network/api_client.dart';
 import '../../core/providers.dart';
 import '../../core/session/auth_models.dart';
@@ -38,6 +39,68 @@ class StaffCampus {
   ].whereType<String>().where((v) => v.trim().isNotEmpty).join(' · ');
 }
 
+/// The classes (school) or semesters (college) a teacher / professor teaches, and
+/// whether this role may change them (the website's "Teaching scope" tab).
+class TeachingScope {
+  const TeachingScope({
+    this.canEdit = false,
+    this.college = false,
+    this.required = false,
+    this.boardId,
+    this.degreeId,
+    this.mediumId,
+    this.mediumName,
+    this.majorId,
+    this.majorName,
+    this.picked = const [],
+  });
+
+  factory TeachingScope.fromJson(Map<String, dynamic> j) {
+    final college = asStr(j['kind']) == 'college';
+    final ids = j[college ? 'semester_ids' : 'grade_ids'];
+    final labels = j[college ? 'semester_labels' : 'grade_labels'];
+    return TeachingScope(
+      canEdit: asBool(j['can_edit']),
+      college: college,
+      required: asBool(j[college ? 'semesters_required' : 'grades_required']),
+      boardId: asInt(j['board_id']),
+      degreeId: asInt(j['degree_id']),
+      mediumId: asInt(j['medium_id']),
+      mediumName: asStr(j['medium_name']),
+      majorId: asInt(j['major_id']),
+      majorName: asStr(j['major_name']),
+      picked: [
+        if (ids is List)
+          for (var i = 0; i < ids.length; i++)
+            (
+              id: asInt(ids[i]) ?? 0,
+              text: labels is List && i < labels.length
+                  ? _label('${labels[i]}')
+                  : '#${ids[i]}',
+            ),
+      ],
+    );
+  }
+
+  /// The server sends a bare "6" for a class: say "Class 6".
+  static String _label(String v) => classLabel(v);
+
+  final bool canEdit;
+  final bool college;
+  final bool required;
+
+  /// The lists are those of the person's own board / degree.
+  final int? boardId;
+  final int? degreeId;
+  final int? mediumId;
+  final String? mediumName;
+  final int? majorId;
+  final String? majorName;
+
+  /// The classes or semesters saved now.
+  final List<({int id, String text})> picked;
+}
+
 /// `GET /staff/profile`: the app's My Profile for teachers, principals, HODs,
 /// professors and campus admins.
 class StaffProfile {
@@ -50,6 +113,7 @@ class StaffProfile {
     this.emailVerified = false,
     this.campuses = const [],
     this.scopeLabels = const [],
+    this.teaching,
   });
 
   factory StaffProfile.fromJson(Map<String, dynamic> j) {
@@ -64,15 +128,14 @@ class StaffProfile {
       campuses: [
         for (final c in asMapList(j['campuses'])) StaffCampus.fromJson(c),
       ],
+      teaching: scope.isEmpty ? null : TeachingScope.fromJson(scope),
       scopeLabels: [
         for (final key in const ['grade_labels', 'semester_labels'])
           if (scope[key] is List)
             for (final v in scope[key] as List)
               if (asStr(v) != null)
                 // The server sends a bare "6" for a class: say "Class 6".
-                RegExp(r'^\d+$').hasMatch(asStr(v)!)
-                    ? 'Class ${asStr(v)}'
-                    : asStr(v)!,
+                classLabel(asStr(v)!),
       ],
     );
   }
@@ -87,6 +150,9 @@ class StaffProfile {
 
   /// Classes (school) or semesters (college) this person teaches.
   final List<String> scopeLabels;
+
+  /// Null when the person has no school or college.
+  final TeachingScope? teaching;
 
   /// "Demo School" or "Demo School · Demo College".
   String get campusLine => campuses.map((c) => c.name).join(' · ');
@@ -155,6 +221,35 @@ class DashList {
 }
 
 /// `GET /staff/dashboard`: what the website's admin dashboard shows this role.
+/// One of the dashboard's "Insights" charts, as numbers.
+class Insight {
+  const Insight({
+    required this.key,
+    this.title = '',
+    this.subtitle = '',
+    this.labels = const [],
+    this.values = const [],
+    this.label = '',
+  });
+
+  factory Insight.fromJson(String key, Map<String, dynamic> j) => Insight(
+    key: key,
+    title: asStr(j['title']) ?? '',
+    subtitle: asStr(j['subtitle']) ?? '',
+    labels: [for (final l in (j['labels'] as List? ?? const [])) '$l'],
+    values: [for (final v in (j['values'] as List? ?? const [])) asInt(v) ?? 0],
+    label: asStr(j['label']) ?? '',
+  );
+
+  /// pipeline, radial, donut or bars.
+  final String key;
+  final String title;
+  final String subtitle;
+  final List<String> labels;
+  final List<int> values;
+  final String label;
+}
+
 class StaffDashboard {
   const StaffDashboard({
     this.scopeTitle = '',
@@ -162,6 +257,7 @@ class StaffDashboard {
     this.dateLabel = '',
     this.cards = const [],
     this.lists = const [],
+    this.insights = const [],
   });
 
   factory StaffDashboard.fromJson(Map<String, dynamic> j) => StaffDashboard(
@@ -170,13 +266,27 @@ class StaffDashboard {
     dateLabel: asStr(j['date_label']) ?? '',
     cards: [for (final c in asMapList(j['cards'])) StatCard.fromJson(c)],
     lists: [for (final l in asMapList(j['lists'])) DashList.fromJson(l)],
+    insights: [
+      for (final k in const ['pipeline', 'radial', 'donut', 'bars'])
+        if (j['insights'] is Map && (j['insights'] as Map)[k] is Map)
+          Insight.fromJson(k, asMap((j['insights'] as Map)[k])),
+    ],
   );
 
   final String scopeTitle;
   final String scopeNote;
+
+  /// The note only says the campus name the title already shows.
+  bool get repeatsTitle {
+    final note = scopeNote.replaceFirst(RegExp(r'\.\s*$'), '').trim();
+    final title = scopeTitle.trim();
+    return note.isNotEmpty && (title == note || title.endsWith(' $note'));
+  }
+
   final String dateLabel;
   final List<StatCard> cards;
   final List<DashList> lists;
+  final List<Insight> insights;
 }
 
 class StaffRepository {
@@ -196,6 +306,22 @@ class StaffRepository {
           body: {'name': name, 'phone': phone},
         )).data,
       );
+
+  /// Medium + classes (school) or major + semesters (college), saved by the
+  /// website's own code: a Teacher needs a class, a Professor a semester.
+  Future<StaffProfile> saveTeaching({
+    int? mediumId,
+    int? majorId,
+    required List<int> ids,
+    required bool college,
+  }) async => StaffProfile.fromJson(
+    (await _api.put(
+      '/staff/profile/teaching-scope',
+      body: college
+          ? {'major_id': majorId, 'semester_ids': ids}
+          : {'medium_id': mediumId, 'grade_ids': ids},
+    )).data,
+  );
 }
 
 final staffRepoProvider = Provider<StaffRepository>(

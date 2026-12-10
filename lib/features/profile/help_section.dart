@@ -25,6 +25,13 @@ class HelpSection extends StatelessWidget {
     (Icons.brush_rounded, 'Kalakriti', '/kalakriti'),
   ];
 
+  /// What school and college staff see: the legal and about pages only. The
+  /// country and Kalakriti pages are contest content for students.
+  static final staffLinks = [
+    for (final l in links)
+      if (l.$3 != '/country' && l.$3 != '/kalakriti') l,
+  ];
+
   static Future<void> open(String path) => launchUrl(
     Uri.parse(Env.webUrl(path)),
     mode: LaunchMode.externalApplication,

@@ -15,6 +15,7 @@ import '../../core/widgets.dart';
 import '../certificates/certificates_tab.dart';
 import '../contests/presentation/my_contests_tab.dart';
 import '../home/home_tab.dart';
+import '../auth/sign_in_screen.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../profile/profile_tab.dart';
 import '../../core/app_config.dart';
@@ -36,14 +37,23 @@ class AppGate extends ConsumerWidget {
     });
     ref.listen(sessionProvider.select((s) => s.expired), (_, expired) {
       if (expired) {
-        showToast(context, 'Your session expired. Please sign in again.');
+        showToast(
+          context,
+          ref.read(sessionProvider).expiredReason ??
+              'Your session expired. Please sign in again.',
+          duration: const Duration(seconds: 7),
+        );
       }
     });
     final block = ref.watch(appBlockProvider).value;
     if (block != null) return BlockedScreen(block);
     final user = ref.watch(sessionProvider.select((s) => s.user));
     if (!ref.watch(sessionProvider.select((s) => s.signedIn)) || user == null) {
-      return const OnboardingScreen();
+      // Staff who signed out go straight to sign in (the intro is for students).
+      return ref.read(prefsProvider).getBool(SessionNotifier.staffDeviceKey) ==
+              true
+          ? const SignInScreen()
+          : const OnboardingScreen();
     }
     // Each kind of person gets their own app; the server still decides what
     // every call may do.
@@ -119,7 +129,10 @@ class _AppShellState extends ConsumerState<AppShell> {
       ProfileTab(onOpenMine: () => _go(2), onOpenCertificates: () => _go(3)),
     ];
     return Scaffold(
-      backgroundColor: Ptg.cream,
+      // Explore is a dark room: the strip behind the floating bar matches it.
+      backgroundColor: _i == 1 ? Ptg.room : Ptg.cream,
+      // Explore runs behind the floating bar, so there is no seam under it.
+      extendBody: _i == 1,
       body: IndexedStack(
         index: _i,
         children: [

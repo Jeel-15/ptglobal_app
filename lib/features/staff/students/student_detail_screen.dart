@@ -147,16 +147,22 @@ class _DetailState extends ConsumerState<StudentDetailScreen> {
         ),
         onRetry: () => ref.invalidate(studentDetailProvider(widget.id)),
       ),
-      bottomNavigationBar: d == null || !(d.can.approve || d.can.reject)
+      bottomNavigationBar: d == null || !(_canApprove(d) || _canReject(d))
           ? null
           : _decisions(d),
     );
   }
 
+  // Like the website's list: nothing to approve once approved, nothing to
+  // reject once rejected.
+  bool _canApprove(StudentDetail d) =>
+      d.can.approve && d.approval != 'approved';
+  bool _canReject(StudentDetail d) => d.can.reject && d.approval != 'rejected';
+
   Widget _decisions(StudentDetail d) => AdmBottomBar(
     child: Row(
       children: [
-        if (d.can.reject)
+        if (_canReject(d))
           Expanded(
             child: OutlinedButton(
               onPressed: _busy ? null : () => _decide(false),
@@ -164,8 +170,8 @@ class _DetailState extends ConsumerState<StudentDetailScreen> {
               child: const Text('Reject'),
             ),
           ),
-        if (d.can.reject && d.can.approve) const SizedBox(width: 12),
-        if (d.can.approve)
+        if (_canReject(d) && _canApprove(d)) const SizedBox(width: 12),
+        if (_canApprove(d))
           Expanded(
             child: AdmButton(
               label: 'Approve',
@@ -414,6 +420,10 @@ class _TextDialogState extends State<_TextDialog> {
         lines: widget.lines,
         obscure: widget.obscure,
         errorText: _error,
+        // The message goes as soon as the person starts typing.
+        onChanged: (_) {
+          if (_error != null) setState(() => _error = null);
+        },
         action: TextInputAction.done,
         onSubmitted: widget.lines > 1 ? null : (_) => _submit(),
         capitalization: widget.obscure

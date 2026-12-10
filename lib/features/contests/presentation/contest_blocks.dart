@@ -9,6 +9,7 @@ import '../../gallery/artwork_screen.dart';
 import '../data/contest_extras.dart';
 import '../data/contest_models.dart';
 import 'contest_card.dart';
+import '../../../core/util/plural.dart';
 
 /// Reusable contest-page blocks fed by `GET /contests/{uuid}`.
 
@@ -288,7 +289,7 @@ class _LevelCardState extends State<LevelCard> {
             runSpacing: 8,
             children: [
               if (l.questionsCount != null)
-                Chip2('${l.questionsCount} questions'),
+                Chip2(plural(l.questionsCount, 'question')),
               if (l.durationMinutes != null) Chip2('${l.durationMinutes} min'),
               if (l.passPercent != null) Chip2('Pass ${l.passPercent}%'),
               if (l.maxAttempts != null)

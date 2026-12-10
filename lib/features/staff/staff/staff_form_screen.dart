@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/util/class_label.dart';
 import '../../../core/feedback.dart';
 import '../../../core/network/api_exception.dart';
 import '../../profile/picker_sheet.dart';
@@ -152,6 +153,8 @@ class _FormState extends ConsumerState<_Form> {
       m = m.replaceAll('fields.${f.key}', f.label.toLowerCase());
     }
     return m
+        .replaceAll('The phone field', 'The Mobile field')
+        .replaceAll('The name field', 'The Full name field')
         .replaceAll('teaching_scope.grade_ids', 'classes taught')
         .replaceAll('teaching_scope.semester_ids', 'semesters taught')
         .replaceAll('teaching_scope.medium_id', 'medium')
@@ -183,7 +186,7 @@ class _FormState extends ConsumerState<_Form> {
   }
 
   Future<void> _chooseRole() async {
-    FocusScope.of(context).unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     final o = await showModalBottomSheet<Opt>(
       context: context,
       isScrollControlled: true,
@@ -234,7 +237,12 @@ class _FormState extends ConsumerState<_Form> {
     return [
       for (final o in list)
         if (!here || o.text.toLowerCase().contains(q.toLowerCase()))
-          Opt(o.id, o.text.split(' — ').first.split(' · ').first),
+          Opt(
+            o.id,
+            path == 'grades'
+                ? classLabel(o.text)
+                : o.text.split(' — ').first.split(' · ').first,
+          ),
     ];
   }
 
@@ -244,7 +252,7 @@ class _FormState extends ConsumerState<_Form> {
     Future<List<Opt>> Function(String q) load, {
     bool search = false,
   }) async {
-    FocusScope.of(context).unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     final o = await showModalBottomSheet<Opt>(
       context: context,
       isScrollControlled: true,
@@ -263,12 +271,12 @@ class _FormState extends ConsumerState<_Form> {
     List<Pick> current,
     Future<List<Opt>> Function(String q) load,
   ) async {
-    FocusScope.of(context).unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     return showModalBottomSheet<List<Pick>>(
       context: context,
       isScrollControlled: true,
       builder: (_) =>
-          _MultiPickSheet(title: title, current: current, load: load),
+          MultiPickSheet(title: title, current: current, load: load),
     );
   }
 
@@ -776,8 +784,10 @@ class _FormState extends ConsumerState<_Form> {
 }
 
 /// Pick several values from a list (classes, semesters).
-class _MultiPickSheet extends StatefulWidget {
-  const _MultiPickSheet({
+/// A list with a tick on each row; "Done" returns the ticked ones.
+class MultiPickSheet extends StatefulWidget {
+  const MultiPickSheet({
+    super.key,
     required this.title,
     required this.current,
     required this.load,
@@ -787,10 +797,10 @@ class _MultiPickSheet extends StatefulWidget {
   final Future<List<Opt>> Function(String q) load;
 
   @override
-  State<_MultiPickSheet> createState() => _MultiPickSheetState();
+  State<MultiPickSheet> createState() => MultiPickSheetState();
 }
 
-class _MultiPickSheetState extends State<_MultiPickSheet> {
+class MultiPickSheetState extends State<MultiPickSheet> {
   late final _chosen = {for (final p in widget.current) p.id: p.text};
   List<Opt>? _items;
   Object? _error;

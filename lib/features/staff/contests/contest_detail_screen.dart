@@ -8,6 +8,7 @@ import '../ui/admin_widgets.dart';
 import 'contest_form_screen.dart';
 import 'contest_questions_screen.dart';
 import 'contests_data.dart';
+import 'jury_screen.dart';
 import 'registrations_screen.dart';
 import 'contest_entries_screen.dart';
 import 'ceremony_screen.dart';
@@ -245,6 +246,7 @@ class _DetailState extends ConsumerState<ContestDetailScreen> {
                     d.tab('results') ||
                     d.tab('certificates') ||
                     d.tab('ceremony') ||
+                    (d.isUpload && d.tab('jury')) ||
                     (!d.isUpload && d.tab('questions'))) ...[
                   const AdmHeading('Sections'),
                   AdmPanel(
@@ -287,6 +289,13 @@ class _DetailState extends ConsumerState<ContestDetailScreen> {
                           onTap: () => _open(
                             ContestQuestionsScreen(id: widget.id, name: r.name),
                           ),
+                        ),
+                      if (d.isUpload && d.tab('jury'))
+                        AdmRow(
+                          icon: Icons.gavel_rounded,
+                          title: 'Jury',
+                          onTap: () =>
+                              _open(JuryScreen(id: widget.id, name: r.name)),
                         ),
                       if (d.tab('ceremony'))
                         AdmRow(

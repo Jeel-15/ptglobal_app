@@ -23,7 +23,10 @@ class _AccountState extends ConsumerState<AccountScreen> {
   final _next = TextEditingController();
   final _again = TextEditingController();
   bool _busy = false;
-  String? _err;
+  // One message, shown under the box it is about.
+  String? _errCurrent;
+  String? _errNext;
+  String? _errAgain;
 
   @override
   void dispose() {
@@ -37,20 +40,26 @@ class _AccountState extends ConsumerState<AccountScreen> {
 
   Future<void> _change() async {
     FocusScope.of(context).unfocus();
-    final local = _current.text.isEmpty
+    final current = _current.text.isEmpty
         ? 'Enter your current password.'
-        : _next.text.length < 8
+        : null;
+    final next = _next.text.length < 8
         ? 'The new password needs at least 8 characters.'
-        : _next.text != _again.text
+        : null;
+    final again = _next.text != _again.text
         ? 'The two new passwords do not match.'
         : null;
-    if (local != null) {
-      setState(() => _err = local);
+    if (current != null || next != null || again != null) {
+      setState(() {
+        _errCurrent = current;
+        _errNext = next;
+        _errAgain = next == null ? again : null;
+      });
       return;
     }
     setState(() {
       _busy = true;
-      _err = null;
+      _errCurrent = _errNext = _errAgain = null;
     });
     try {
       await ref
@@ -66,12 +75,14 @@ class _AccountState extends ConsumerState<AccountScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       Haptics.error();
+      final current = e.firstError('current_password');
+      final next = e.firstError('password');
       setState(() {
         _busy = false;
-        _err =
-            e.firstError('current_password') ??
-            e.firstError('password') ??
-            e.friendly;
+        _errCurrent = current;
+        _errNext = next;
+        // Anything the server said that belongs to no box goes under the last.
+        if (current == null && next == null) _errAgain = e.friendly;
       });
     }
   }
@@ -118,26 +129,24 @@ class _AccountState extends ConsumerState<AccountScreen> {
           style: PtgText.body(13, color: Ptg.muted, weight: 700),
         ),
         const SizedBox(height: 14),
-        PasswordField(controller: _current, label: 'Current password'),
+        PasswordField(
+          controller: _current,
+          label: 'Current password',
+          errorText: _errCurrent,
+        ),
         PasswordField(
           controller: _next,
           label: 'New password',
           newPassword: true,
+          errorText: _errNext,
         ),
         PasswordField(
           controller: _again,
           label: 'New password again',
           newPassword: true,
           last: true,
+          errorText: _errAgain,
         ),
-        if (_err != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              _err!,
-              style: PtgText.body(14, color: Ptg.danger, weight: 800),
-            ),
-          ),
         ChunkyButton(
           label: 'Change password',
           loading: _busy,
@@ -253,9 +262,11 @@ class PasswordField extends StatelessWidget {
     this.newPassword = false,
     this.last = false,
     this.onSubmitted,
+    this.errorText,
   });
   final TextEditingController controller;
   final String label;
+  final String? errorText;
   final bool newPassword;
   final bool last;
   final ValueChanged<String>? onSubmitted;
@@ -270,5 +281,6 @@ class PasswordField extends StatelessWidget {
       newPassword ? AutofillHints.newPassword : AutofillHints.password,
     ],
     onSubmitted: onSubmitted,
+    errorText: errorText,
   );
 }

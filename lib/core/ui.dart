@@ -141,14 +141,27 @@ class StateMessage extends StatefulWidget {
     ApiException e, {
     VoidCallback? onRetry,
     bool compact = false,
-  }) => StateMessage(
-    title: e.isOffline ? "You're offline" : 'Something went wrong',
-    body: e.friendly,
-    mood: e.isOffline ? PipMood.sad : PipMood.thinking,
-    actionLabel: 'Try again',
-    onAction: onRetry,
-    compact: compact,
-  );
+  }) {
+    // The role was changed on the website: trying again cannot help, and the
+    // session has already asked for the new permissions.
+    if (e.kind == ApiErrorKind.forbidden) {
+      return StateMessage(
+        title: 'Your access has changed',
+        body:
+            'Your role no longer allows this page. Go back: the menu now shows what you can open.',
+        mood: PipMood.thinking,
+        compact: compact,
+      );
+    }
+    return StateMessage(
+      title: e.isOffline ? "You're offline" : 'Something went wrong',
+      body: e.friendly,
+      mood: e.isOffline ? PipMood.sad : PipMood.thinking,
+      actionLabel: 'Try again',
+      onAction: onRetry,
+      compact: compact,
+    );
+  }
 
   final String title;
   final String body;

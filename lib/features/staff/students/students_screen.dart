@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/feedback.dart';
+import '../../../core/providers.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/paged.dart';
 import '../ui/admin_theme.dart';
@@ -136,7 +137,14 @@ class _StudentsState extends ConsumerState<StudentsScreen> {
     final next = await showModalBottomSheet<StudentFilters>(
       context: context,
       isScrollControlled: true,
-      builder: (c) => _FilterSheet(initial: _f),
+      builder: (c) {
+        // A school-only (or college-only) person has one track: nothing to choose.
+        final u = ref.read(sessionProvider).user;
+        final one =
+            (u?.schoolIds.isNotEmpty ?? false) !=
+            (u?.collegeIds.isNotEmpty ?? false);
+        return _FilterSheet(initial: _f, showTrack: !one);
+      },
     );
     if (next != null) _apply(next);
   }
@@ -150,7 +158,7 @@ class _StudentsState extends ConsumerState<StudentsScreen> {
       subtitle: _selecting
           ? 'Tick the ones to verify'
           : _paged.extra.isEmpty
-          ? 'Loading…'
+          ? (_paged.error != null ? 'Could not load' : 'Loading…')
           : '$total in your campus',
       leading: _selecting
           ? IconButton(
@@ -232,6 +240,15 @@ class _StudentsState extends ConsumerState<StudentsScreen> {
     );
   }
 
+  /// The person works for a single school or college.
+  bool get _oneCampus {
+    final u = ref.read(sessionProvider).user;
+    return u != null && u.schoolIds.length + u.collegeIds.length == 1;
+  }
+
+  /// The server refused the list: the role lost access, so no old buttons.
+  bool get _refused => _paged.error?.kind == ApiErrorKind.forbidden;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _paged,
@@ -242,7 +259,7 @@ class _StudentsState extends ConsumerState<StudentsScreen> {
         if (!popped) _stopSelecting();
       },
       child: Scaffold(
-        floatingActionButton: _can.create && !_selecting
+        floatingActionButton: _can.create && !_selecting && !_refused
             ? FloatingActionButton.extended(
                 backgroundColor: Adm.navy,
                 foregroundColor: Colors.white,
@@ -279,7 +296,12 @@ class _StudentsState extends ConsumerState<StudentsScreen> {
           child: AdmTabs(
             tabs: [
               for (var i = 0; i < _tabs.length; i++)
-                (_tabs[i], _tabLabels[i], counts.of(_tabs[i]), tones[i]),
+                (
+                  _tabs[i],
+                  _tabLabels[i],
+                  _paged.extra.isEmpty ? -1 : counts.of(_tabs[i]),
+                  tones[i],
+                ),
             ],
             selected: _tabs.indexOf(_f.tab),
             onPick: (i) => _apply(_f.copy(tab: _tabs[i])),
@@ -380,7 +402,8 @@ class _StudentsState extends ConsumerState<StudentsScreen> {
               if ((s.email ?? '').isNotEmpty) s.email!,
               [
                 s.trackLabel,
-                s.campus,
+                // One campus: every row would say the same name.
+                if (!_oneCampus) s.campus,
                 s.source,
               ].where((v) => v.isNotEmpty).join(' · '),
             ].join('\n'),
@@ -413,8 +436,9 @@ class _StudentsState extends ConsumerState<StudentsScreen> {
 }
 
 class _FilterSheet extends StatefulWidget {
-  const _FilterSheet({required this.initial});
+  const _FilterSheet({required this.initial, this.showTrack = true});
   final StudentFilters initial;
+  final bool showTrack;
 
   @override
   State<_FilterSheet> createState() => _FilterSheetState();
@@ -459,12 +483,17 @@ class _FilterSheetState extends State<_FilterSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text('Filters', style: AdmText.title()),
-          _group(
-            'Track',
-            const [(null, 'Any'), ('school', 'School'), ('college', 'College')],
-            _track,
-            (v) => setState(() => _track = v),
-          ),
+          if (widget.showTrack)
+            _group(
+              'Track',
+              const [
+                (null, 'Any'),
+                ('school', 'School'),
+                ('college', 'College'),
+              ],
+              _track,
+              (v) => setState(() => _track = v),
+            ),
           _group(
             'OTP',
             const [

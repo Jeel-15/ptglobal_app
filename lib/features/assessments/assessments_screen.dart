@@ -8,6 +8,7 @@ import '../../core/util/json.dart';
 import '../../core/widgets.dart';
 import 'assessment_detail_screen.dart';
 import 'assessment_models.dart';
+import '../../core/util/plural.dart';
 
 /// The website's Assessments page: those for the student's board, grade and
 /// medium, with the Type and Subject filters.
@@ -179,7 +180,7 @@ class _AssessmentsState extends ConsumerState<AssessmentsScreen> {
               if (a.scope != null) Text(a.scope!, style: note),
               const SizedBox(height: 6),
               Text(
-                '${a.questions} questions · ${a.duration}',
+                '${plural(a.questions, 'question')} · ${a.duration}',
                 style: PtgText.body(13.5, weight: 800),
               ),
             ],
